@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>404 — Halaman tidak ditemukan · Quotes Hari Ini</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0e0e11">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 40'%3E%3Cpath d='M16 2c4.6 5.2 2.2 8.6 5.4 12.2C24.8 18 28 21.4 28 26a12 12 0 0 1-24 0c0-5.6 4-8.4 5.6-13C11 9 12.6 5.4 16 2Z' fill='%23f59e0b'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script>
+  /* Halaman 404 tidak memuat app.js agar tetap ringan. Hanya tema
+  tersimpan yang dipasang lebih awal supaya tidak ada kedipan. */
+  (() => {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem("quotes-theme")); } catch (e) { saved = null; }
+    const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const theme = saved === "light" || saved === "dark" ? saved : dark ? "dark" : "light";
+    document.documentElement.dataset.theme = theme;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", theme === "dark" ? "#0e0e11" : "#f7f5f0");
+  })();
+</script>
+</head>
+<body>
+
+<a class="skip" href="#quote-main">Lewati ke pesan</a>
+
+<header class="site-head">
+  <a class="brand" href="./">Quotes Hari Ini</a>
+  <div class="head-tools">
+    <button class="icon-btn" type="button" id="nf-theme"
+            title="Ganti tema terang atau gelap" aria-label="Ganti tema terang atau gelap"><span id="nf-theme-icon">◐</span></button>
+  </div>
+</header>
+
+<main id="quote-main">
+  <p class="random-indicator">404 · Halaman tidak ditemukan</p>
+
+  <article class="quote-card">
+    <p class="quote-meta">
+      <span>Tautan yang kamu tuju tidak ada, atau sudah dipindahkan</span>
+    </p>
+    <p class="quote-meta" id="nf-path" hidden></p>
+    <p class="quote-context">Catatan sore</p>
+    <blockquote class="quote-text">Nggak semua pintu yang tertutup itu ruanganmu. Boleh ketuk sekali, lalu pulang.</blockquote>
+    <p class="quote-author">Sinta</p>
+  </article>
+
+  <div class="quote-actions">
+    <a class="btn" href="./">← Kembali ke kutipan hari ini</a>
+  </div>
+</main>
+
+<footer class="site-foot">
+  <p>© 2026 Quotes Hari Ini · <a class="link" href="./">Beranda</a></p>
+  <p class="site-foot__meta">Satu kutipan reflektif setiap pukul 00.00 WIB.</p>
+</footer>
+
+<noscript>
+  <p class="noscript">
+    Tema aktif dan path yang diminta membutuhkan JavaScript. Tautan kembali ke kutipan hari ini tetap berfungsi.
+  </p>
+</noscript>
+
+<script>
+  (() => {
+    "use strict";
+    const KEY = "quotes-theme";
+    const apply = theme => {
+      document.documentElement.dataset.theme = theme;
+      const icon = document.getElementById("nf-theme-icon");
+      if (icon) icon.textContent = theme === "dark" ? "☾" : "◐";
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute("content", theme === "dark" ? "#0e0e11" : "#f7f5f0");
+    };
+    apply(document.documentElement.dataset.theme === "light" ? "light" : "dark");
+
+    const btn = document.getElementById("nf-theme");
+    if (btn) {
+      btn.addEventListener("click", () => {
+        const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+        apply(next);
+        try { localStorage.setItem(KEY, JSON.stringify(next)); } catch (e) { /* penyimpanan opsional */ }
+      });
+    }
+
+    const path = document.getElementById("nf-path");
+    if (path) {
+      path.textContent = "Diminta: " + location.pathname + location.search + location.hash;
+      path.hidden = false;
+    }
+  })();
+</script>
+</body>
+</html>
