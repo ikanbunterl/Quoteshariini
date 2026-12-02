@@ -1,99 +1,181 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-theme="light">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>404 — Halaman tidak ditemukan · Quotes Hari Ini</title>
-<meta name="robots" content="noindex">
-<meta name="theme-color" content="#0e0e11">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 40'%3E%3Cpath d='M16 2c4.6 5.2 2.2 8.6 5.4 12.2C24.8 18 28 21.4 28 26a12 12 0 0 1-24 0c0-5.6 4-8.4 5.6-13C11 9 12.6 5.4 16 2Z' fill='%23f59e0b'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
-<script>
-  /* Halaman 404 tidak memuat app.js agar tetap ringan. Hanya tema
-  tersimpan yang dipasang lebih awal supaya tidak ada kedipan. */
-  (() => {
-    let saved = null;
-    try { saved = JSON.parse(localStorage.getItem("quotes-theme")); } catch (e) { saved = null; }
-    const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    const theme = saved === "light" || saved === "dark" ? saved : dark ? "dark" : "light";
-    document.documentElement.dataset.theme = theme;
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", theme === "dark" ? "#0e0e11" : "#f7f5f0");
-  })();
-</script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>404 — Halaman tidak ditemukan · Quotes Hari Ini</title>
+  <meta name="description" content="Halaman yang kamu cari tidak ada. Tarik napas dulu, lalu kembali ke kutipan hari ini.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#f7f5f0">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230e0e11'/%3E%3Ctext x='32' y='46' font-family='Georgia,serif' font-size='44' fill='%23d9a066' text-anchor='middle'%3E%26%238220%3B%3C/text%3E%3C/svg%3E">
+
+  <!-- Tema dipasang sebelum render pertama agar tidak ada kedipan. -->
+  <script>
+    (function () {
+      var t = null;
+      try { t = JSON.parse(localStorage.getItem("quotes-theme")); } catch (e) {}
+      if (t !== "dark" && t !== "light") {
+        t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      }
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="event-desember.css">
+
+  <!-- Gaya khusus halaman 404. Kelas inti tetap diambil dari style.css. -->
+  <style>
+    .nf-main {
+      position: relative;
+      z-index: 2;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2rem;
+      padding: 2rem 1.2rem;
+    }
+    .nf-card {
+      width: 100%;
+      max-width: 520px;
+      text-align: center;
+      background: color-mix(in oklab, var(--surface) 82%, transparent);
+      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 2.4rem 1.8rem;
+      box-shadow: var(--lift);
+    }
+    .nf-code {
+      font-family: var(--mono);
+      font-size: clamp(3rem, 10vw, 4.5rem);
+      line-height: 1;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+      margin: 0 0 0.5rem;
+    }
+    .nf-title {
+      font-family: var(--serif);
+      font-style: italic;
+      font-weight: 400;
+      font-size: 1.4rem;
+      margin: 0 0 0.6rem;
+    }
+    .nf-sub {
+      font-size: 0.95rem;
+      color: var(--muted);
+      line-height: 1.6;
+      margin: 0 0 1.4rem;
+    }
+    .q404 {
+      min-height: 4.5rem;
+      display: grid;
+      place-content: center;
+      gap: 0.4rem;
+      margin-bottom: 1.4rem;
+    }
+    .q404__text {
+      font-family: var(--serif);
+      font-style: italic;
+      font-size: 1.15rem;
+      line-height: 1.5;
+      margin: 0;
+    }
+    .q404__author {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin: 0;
+    }
+    .nf-foot {
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.6;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .nf-card { animation: none; }
+    }
+  </style>
 </head>
 <body>
+  <noscript>
+    <style>#quote-404 { display: none; }</style>
+  </noscript>
 
-<a class="skip" href="#quote-main">Lewati ke pesan</a>
+  <canvas id="ambient-canvas" aria-hidden="true"></canvas>
 
-<header class="site-head">
-  <a class="brand" href="./">Quotes Hari Ini</a>
-  <div class="head-tools">
-    <button class="icon-btn" type="button" id="nf-theme"
-            title="Ganti tema terang atau gelap" aria-label="Ganti tema terang atau gelap"><span id="nf-theme-icon">◐</span></button>
-  </div>
-</header>
+  <main class="nf-main">
+    <div class="nf-card">
+      <p class="nf-code" aria-hidden="true">404</p>
+      <h1 class="nf-title">Halaman tidak ditemukan</h1>
+      <p class="nf-sub">Tautan yang kamu tuju tidak ada, atau sudah dipindahkan. Tarik napas dulu, lalu kembali ke kutipan hari ini.</p>
+      <div id="quote-404" class="q404" aria-live="polite"></div>
+      <a class="btn btn--soft" href="./">Kembali ke kutipan hari ini</a>
+    </div>
+    <footer class="nf-foot">© 2026 Quotes Hari Ini · Satu kutipan reflektif setiap pukul 00.00 WIB.</footer>
+  </main>
 
-<main id="quote-main">
-  <p class="random-indicator">404 · Halaman tidak ditemukan</p>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
 
-  <article class="quote-card">
-    <p class="quote-meta">
-      <span>Tautan yang kamu tuju tidak ada, atau sudah dipindahkan</span>
-    </p>
-    <p class="quote-meta" id="nf-path" hidden></p>
-    <p class="quote-context">Catatan sore</p>
-    <blockquote class="quote-text">Nggak semua pintu yang tertutup itu ruanganmu. Boleh ketuk sekali, lalu pulang.</blockquote>
-    <p class="quote-author">Sinta</p>
-  </article>
+  <!-- Kesembilan modul dimuat pada urutan yang sama dengan index.html
+  agar tidak ada kesalahan referensi (PRD §5). app.js mendeteksi bahwa
+  kartu kutipan utama tidak ada di halaman ini, lalu melewatkan render
+  dan fetch kutipan tanpa error. -->
+  <script src="config.js"></script>
+  <script src="legal.js"></script>
+  <script src="streak.js"></script>
+  <script src="logic.js"></script>
+  <script src="share-card.js"></script>
+  <script src="audio.js"></script>
+  <script src="ambient.js"></script>
+  <script src="event-desember.js"></script>
+  <script src="app.js"></script>
 
-  <div class="quote-actions">
-    <a class="btn" href="./">← Kembali ke kutipan hari ini</a>
-  </div>
-</main>
+  <!-- Kutipan penghibur diambil dari quotes.json lewat Logic, memakai
+  sumber data yang sama dengan halaman utama. -->
+  <script>
+    (function () {
+      "use strict";
+      var host = document.getElementById("quote-404");
+      if (!host || typeof Logic === "undefined") return;
 
-<footer class="site-foot">
-  <p>© 2026 Quotes Hari Ini · <a class="link" href="./">Beranda</a></p>
-  <p class="site-foot__meta">Satu kutipan reflektif setiap pukul 00.00 WIB.</p>
-</footer>
+      function escHtml(s) {
+        return String(s).replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+      function paint(q) {
+        host.innerHTML =
+          '<p class="q404__text">' + escHtml(q.text) + "</p>" +
+          '<p class="q404__author">— ' + escHtml(q.author) + "</p>";
+      }
+      function fallback() {
+        host.innerHTML = '<p class="q404__text">Halaman ini tidak ada, tapi harimu tetap berharga.</p>';
+      }
 
-<noscript>
-  <p class="noscript">
-    Tema aktif dan path yang diminta membutuhkan JavaScript. Tautan kembali ke kutipan hari ini tetap berfungsi.
-  </p>
-</noscript>
-
-<script>
-  (() => {
-    "use strict";
-    const KEY = "quotes-theme";
-    const apply = theme => {
-      document.documentElement.dataset.theme = theme;
-      const icon = document.getElementById("nf-theme-icon");
-      if (icon) icon.textContent = theme === "dark" ? "☾" : "◐";
-      const meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute("content", theme === "dark" ? "#0e0e11" : "#f7f5f0");
-    };
-    apply(document.documentElement.dataset.theme === "light" ? "light" : "dark");
-
-    const btn = document.getElementById("nf-theme");
-    if (btn) {
-      btn.addEventListener("click", () => {
-        const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-        apply(next);
-        try { localStorage.setItem(KEY, JSON.stringify(next)); } catch (e) { /* penyimpanan opsional */ }
-      });
-    }
-
-    const path = document.getElementById("nf-path");
-    if (path) {
-      path.textContent = "Diminta: " + location.pathname + location.search + location.hash;
-      path.hidden = false;
-    }
-  })();
-</script>
+      fetch("quotes.json", { cache: "no-cache" })
+        .then(function (r) {
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          return r.json();
+        })
+        .then(function (data) {
+          var report = Logic.setQuotes(data);
+          if (!report.accepted) return fallback();
+          var q = Logic.pickQuoteForDate(Logic.getWIBDateStr()) || Logic.getQuotes()[0];
+          if (q) paint(q);
+          else fallback();
+        })
+        .catch(fallback);
+    })();
+  </script>
 </body>
 </html>

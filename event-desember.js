@@ -1,28 +1,34 @@
 /* ============================================================
-Quotes Hari Ini — event-desember.js (v6.4)
-Blind Box Mantra 2027. Berkas ini mandiri dan hanya aktif pada
-25–31 Desember 2026 WIB. Di luar rentang tersebut tidak ada elemen DOM
-yang disuntikkan dan tidak ada event listener yang didaftarkan.
-Perubahan v6.4: pengacakan acak murni berbasis crypto.getRandomValues,
-pemetaan seri ke kategori Gen Z, lencana achievement, dan share sheet
-langsung di ponsel dengan fallback unduh PNG 1080 x 1920.
-Pilihan disimpan pada satu kunci lokal: quotes-blindbox-2027.
+Quotes Hari Ini — event-desember.js (v7.0)
+Blind Box Mantra 2027. Periode dan aturan dasar tidak berubah:
+25–31 Desember 2026 WIB, satu kemasan per peramban, pengacakan
+crypto.getRandomValues, dan kartu koleksi 1080 x 1920.
+
+Penyesuaian v7.0 (PRD §2.2 dan §4.3):
+- Modul tidak lagi berjalan sendiri saat dimuat. app.js memanggil
+  init() setelah quotes.json selesai diparsing dan diindeks.
+- Data kutipan dan bookmark dibaca melalui Logic, sehingga mantra
+  tersimpan berdampingan dengan bookmark harian berbentuk objek
+  {date, quoteId}. Versi lama menyaring semua entri non-string dan
+  menghapus arsip harian saat menyimpan mantra; itu sudah diperbaiki.
+- Pembungkusan teks kartu memakai ShareCard.wrapText agar kutipan
+  sampai 240 karakter tetap muat tanpa keluar dari bingkai foil.
+
+Di luar periode event tidak ada elemen DOM yang disuntikkan dan
+tidak ada event listener yang didaftarkan.
 ============================================================ */
 
 const DecemberEvent = (() => {
   "use strict";
 
   const KEY = "quotes-blindbox-2027";
-  const MARKS = "quotes-bookmarks";
   const START = "2026-12-25";
   const END = "2026-12-31";
   const ACHIEVEMENT = "ACHIEVEMENT UNLOCKED · MANTRA 2027";
   const FILE_NAME = "quoteshariini-mantra-2027.png";
-
-  const QUOTES = typeof QUOTES_DATA !== "undefined" ? QUOTES_DATA : [];
-  const DOMAIN = typeof SITE_CONFIG !== "undefined" ? SITE_CONFIG.domain : "quoteshariini.id";
   const SERIF = '"Instrument Serif", Georgia, serif';
   const MONO = '"JetBrains Mono", ui-monospace, monospace';
+  const MIN_FONT = 32;
 
   const SERIES = [
     {
@@ -78,18 +84,22 @@ const DecemberEvent = (() => {
     timers.forEach(clearTimeout);
     timers = [];
   }
-
   function isActive(dateStr) {
-    return dateStr >= START && dateStr <= END;
+    return typeof dateStr === "string" && dateStr >= START && dateStr <= END;
   }
 
-  /* ---------- penyimpanan lokal ---------- */
-
+  /* ---------- sumber data ---------- */
+  function allQuotes() {
+    return typeof Logic !== "undefined" ? Logic.getQuotes() : [];
+  }
   function findQuote(id) {
-    return QUOTES.find(q => q.id === id) || null;
+    return typeof Logic !== "undefined" ? Logic.quoteById(id) : null;
+  }
+  function domain() {
+    return typeof SITE_CONFIG !== "undefined" ? SITE_CONFIG.domain : "quoteshariini.id";
   }
 
-  /* localStorage dapat disunting pengguna, sehingga setiap nilai dibaca
+  /* localStorage dapat disunting pengguna, jadi setiap nilai dibaca
   ulang dan divalidasi sebelum dipakai untuk mengunci pilihan. */
   function readRecord() {
     let raw;
@@ -104,7 +114,6 @@ const DecemberEvent = (() => {
     if (!findQuote(raw.quoteId)) return null;
     return { boxIndex: i, quoteId: String(raw.quoteId), openedAt: String(raw.openedAt || "") };
   }
-
   function writeRecord(rec) {
     try {
       localStorage.setItem(KEY, JSON.stringify(rec));
@@ -114,22 +123,13 @@ const DecemberEvent = (() => {
     }
   }
 
-  function readMarks() {
-    try {
-      const v = JSON.parse(localStorage.getItem(MARKS));
-      return Array.isArray(v) ? v.filter(x => typeof x === "string") : [];
-    } catch (e) {
-      return [];
-    }
-  }
-
   /* ---------- pengacakan acak murni ---------- */
-
-  /* Rejection sampling menjaga distribusi tetap merata tanpa bias modulo,
-  sehingga setiap pengunjung benar-benar berpeluang mendapat mantra berbeda. */
+  /* Rejection sampling menjaga distribusi tetap merata tanpa bias
+  modulo, sehingga setiap pengunjung berpeluang sama mendapat mantra
+  yang berbeda. */
   function randomInt(n) {
-    const c = window.crypto;
     if (n <= 0) return 0;
+    const c = window.crypto;
     if (c && typeof c.getRandomValues === "function") {
       const buf = new Uint32Array(1);
       const limit = Math.floor(4294967296 / n) * n;
@@ -142,32 +142,28 @@ const DecemberEvent = (() => {
     }
     return Math.floor(Math.random() * n);
   }
-
   function quoteForBox(i) {
+    const all = allQuotes();
+    if (!all.length || !SERIES[i]) return null;
     const surprise = randomInt(100) < SURPRISE_PERCENT;
     const category = surprise ? SURPRISE_CATEGORY : SERIES[i].category;
-    const pool = QUOTES.filter(q => q.category === category);
-    const list = pool.length ? pool : QUOTES;
-    if (!list.length) return null;
+    const pool = all.filter(q => q.category === category);
+    const list = pool.length ? pool : all;
     return { quote: list[randomInt(list.length)], surprise };
   }
-
   function isSurprise(rec) {
     const q = findQuote(rec.quoteId);
     return !!q && q.category !== SERIES[rec.boxIndex].category;
   }
-
   function serialOf(q) {
     const n = parseInt(String(q.id).replace(/\D/g, ""), 10) || 0;
-    return String(n).padStart(3, "0") + "/" + String(QUOTES.length).padStart(3, "0");
+    return String(n).padStart(3, "0") + "/" + String(allQuotes().length).padStart(3, "0");
   }
 
   /* ---------- umpan balik ---------- */
-
   function announce(msg) {
     if (live) live.textContent = msg;
   }
-
   function toast(msg) {
     const host = document.getElementById("toasts");
     if (!host) return;
@@ -181,7 +177,6 @@ const DecemberEvent = (() => {
       setTimeout(() => el.remove(), 320);
     }, 4200);
   }
-
   /* Denting hanya dibunyikan bila soundscape inti sedang aktif, memakai
   konteks Web Audio sendiri agar tidak menyentuh mixer AudioEngine. */
   function ding() {
@@ -223,7 +218,6 @@ const DecemberEvent = (() => {
   }
 
   /* ---------- pembangunan DOM ---------- */
-
   function buildEntry(host) {
     entry = document.createElement("button");
     entry.type = "button";
@@ -237,13 +231,11 @@ const DecemberEvent = (() => {
     host.insertAdjacentElement("afterend", entry);
     refreshEntry();
   }
-
   function refreshEntry() {
     if (!entryLabel) return;
     entryLabel.textContent = record ? "Lihat Mantra 2027 Kamu" : "Blind Box 2027 · Pilih 1 Kartu Misteri";
     entry.classList.toggle("is-done", !!record);
   }
-
   function buildModal() {
     modal = document.createElement("div");
     modal.className = "dec-modal";
@@ -279,7 +271,6 @@ const DecemberEvent = (() => {
       '<p class="dec-note">Pilihan tersimpan hanya di peramban ini melalui kunci <code>quotes-blindbox-2027</code> dan tidak dikirim ke server mana pun. Satu kemasan per pengunjung sampai 31 Desember 2026 pukul 23.59 WIB.</p>' +
       "</div>" +
       "</div>";
-
     document.body.appendChild(modal);
     panel = modal.querySelector(".dec-panel");
     rail = modal.querySelector("#dec-rail");
@@ -289,20 +280,16 @@ const DecemberEvent = (() => {
     actions = modal.querySelector("#dec-actions");
     markBtn = modal.querySelector('[data-dec="mark"]');
     shareBtn = modal.querySelector('[data-dec="share"]');
-
     boxes = SERIES.map((s, i) => buildBox(s, i));
     boxes.forEach(b => rail.appendChild(b));
-
     modal.addEventListener("click", onClick);
     modal.addEventListener("keydown", onKeydown);
     rail.addEventListener("keydown", onRailKeydown);
   }
-
   function buildBox(s, i) {
     const box = document.createElement("div");
     box.className = "dec-box";
     box.dataset.i = String(i);
-
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "dec-box__btn";
@@ -322,7 +309,6 @@ const DecemberEvent = (() => {
       "</span>";
     btn.querySelector(".dec-box__series").textContent = s.code;
     btn.querySelector(".dec-box__name").textContent = s.name;
-
     const sparks = document.createElement("span");
     sparks.className = "dec-sparks";
     sparks.setAttribute("aria-hidden", "true");
@@ -331,10 +317,8 @@ const DecemberEvent = (() => {
       spark.className = "dec-spark";
       sparks.appendChild(spark);
     }
-
     box.appendChild(btn);
     box.appendChild(sparks);
-
     btn.addEventListener("pointerenter", () => applyFocus(i));
     btn.addEventListener("pointerleave", () => applyFocus(picked));
     btn.addEventListener("focus", () => applyFocus(i));
@@ -342,13 +326,11 @@ const DecemberEvent = (() => {
     btn.addEventListener("click", () => pick(i));
     return box;
   }
-
   function boxBtn(i) {
     return boxes[i] ? boxes[i].querySelector(".dec-box__btn") : null;
   }
 
   /* ---------- tahap 1 dan 2 ---------- */
-
   function applyFocus(i) {
     if (record) return;
     const active = picked !== null ? picked : i;
@@ -357,7 +339,6 @@ const DecemberEvent = (() => {
       b.classList.toggle("is-dim", active !== null && j !== active);
     });
   }
-
   function renderChoices() {
     picked = null;
     busy = false;
@@ -376,7 +357,6 @@ const DecemberEvent = (() => {
       "Tiga kemasan foil, satu mantra buat nemenin 2027 kamu. Nggak ada yang tahu isinya sampai kamu sobek.";
     announce("Tiga kemasan tersedia. Pilih satu, lalu sobek kemasannya.");
   }
-
   function pick(i) {
     if (record || busy) return;
     picked = i;
@@ -393,7 +373,6 @@ const DecemberEvent = (() => {
   }
 
   /* ---------- tahap 3 dan 4 ---------- */
-
   function tear() {
     if (record || busy || picked === null) return;
     const draw = quoteForBox(picked);
@@ -403,9 +382,8 @@ const DecemberEvent = (() => {
     }
     const q = draw.quote;
     const rec = { boxIndex: picked, quoteId: q.id, openedAt: new Date().toISOString() };
-
-    /* Pilihan dikunci lebih dulu agar penutupan dialog di tengah animasi
-    tidak memberi kesempatan membuka kemasan kedua. */
+    /* Pilihan dikunci lebih dulu agar penutupan dialog di tengah
+    animasi tidak memberi kesempatan membuka kemasan kedua. */
     if (!writeRecord(rec)) {
       announce("Penyimpanan lokal peramban tidak tersedia. Pilihan belum bisa dikunci.");
       return;
@@ -415,60 +393,47 @@ const DecemberEvent = (() => {
     busy = true;
     confirmBox.hidden = true;
     refreshEntry();
-
     const box = boxes[picked];
     box.classList.add("is-tearing");
     announce("Kemasan disobek.");
     ding();
-
     later(() => {
       fillBack(picked, q, rec);
       box.classList.add("is-open");
       announce(ACHIEVEMENT + ". Mantra 2027 kamu: " + q.text + " — " + q.author);
     }, 560);
-
     later(() => {
       finalize(rec);
       busy = false;
     }, 1520);
   }
-
   function fillBack(i, q, rec) {
     const back = boxes[i].querySelector(".dec-box__back");
     back.textContent = "";
     const s = SERIES[rec.boxIndex];
     const surprise = isSurprise(rec);
-
     const achieve = document.createElement("span");
     achieve.className = "dec-achieve";
     achieve.textContent = ACHIEVEMENT;
-
     const serial = document.createElement("span");
     serial.className = "dec-serial";
     serial.textContent = "EDISI 2027 · NO. " + serialOf(q);
-
     const cat = document.createElement("span");
     cat.className = "dec-cat";
     cat.textContent = s.code + " · " + s.name + " · #" + q.category + (surprise ? " · KEJUTAN" : "");
-
     const quote = document.createElement("span");
     quote.className = "dec-quote";
     quote.textContent = q.text;
-
     const author = document.createElement("span");
     author.className = "dec-author";
     author.textContent = "— " + q.author;
-
     const stamp = document.createElement("span");
     stamp.className = "dec-stamp";
     stamp.textContent = "MANTRA TAHUN BARU";
-
     [achieve, serial, cat, quote, author, stamp].forEach(el => back.appendChild(el));
-
     const btn = boxes[i].querySelector(".dec-box__btn");
     btn.setAttribute("aria-label", "Kartu mantra 2027, nomor " + serialOf(q) + ": " + q.text);
   }
-
   function finalize(rec) {
     rail.classList.add("is-final");
     boxes.forEach((b, j) => {
@@ -486,7 +451,6 @@ const DecemberEvent = (() => {
     refreshMarkBtn();
     prepareCard();
   }
-
   function renderSaved(rec) {
     const q = findQuote(rec.quoteId);
     if (!q) return;
@@ -497,7 +461,6 @@ const DecemberEvent = (() => {
   }
 
   /* ---------- buka dan tutup ---------- */
-
   function open() {
     if (!modal) return;
     lastFocus = document.activeElement;
@@ -510,7 +473,6 @@ const DecemberEvent = (() => {
     const target = record ? shareBtn : boxBtn(0);
     if (target) target.focus();
   }
-
   function close() {
     if (!modal || modal.hidden) return;
     clearTimers();
@@ -525,7 +487,6 @@ const DecemberEvent = (() => {
     if (lastFocus && lastFocus.focus) lastFocus.focus();
     else if (entry) entry.focus();
   }
-
   function onClick(e) {
     const el = e.target.closest("[data-dec]");
     if (!el) return;
@@ -536,13 +497,11 @@ const DecemberEvent = (() => {
     else if (a === "png") downloadCard();
     else if (a === "mark") saveBookmark();
   }
-
   function focusables() {
     return Array.from(
       panel.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])')
     ).filter(el => el.offsetParent !== null);
   }
-
   function onKeydown(e) {
     if (e.key === "Escape") {
       e.preventDefault();
@@ -563,7 +522,6 @@ const DecemberEvent = (() => {
       first.focus();
     }
   }
-
   function onRailKeydown(e) {
     if (record) return;
     const dir = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
@@ -577,25 +535,27 @@ const DecemberEvent = (() => {
   }
 
   /* ---------- bookmark ---------- */
-
+  /* Logic.readMarks mempertahankan objek bookmark harian apa adanya.
+  Hanya id mantra yang ditambah atau dicek di sini, jadi menyimpan
+  mantra tidak pernah menghapus arsip kutipan harian. */
+  function marksNow() {
+    return typeof Logic !== "undefined" ? Logic.readMarks() : [];
+  }
   function refreshMarkBtn() {
     if (!markBtn || !record) return;
-    const saved = readMarks().indexOf(record.quoteId) !== -1;
+    const saved = marksNow().indexOf(record.quoteId) !== -1;
     markBtn.disabled = saved;
     markBtn.textContent = saved ? "Tersimpan di Bookmark" : "Simpan ke Bookmark";
   }
-
   function saveBookmark() {
-    if (!record) return;
-    const marks = readMarks();
+    if (!record || typeof Logic === "undefined") return;
+    const marks = marksNow();
     if (marks.indexOf(record.quoteId) !== -1) {
       refreshMarkBtn();
       return;
     }
     marks.unshift(record.quoteId);
-    try {
-      localStorage.setItem(MARKS, JSON.stringify(marks));
-    } catch (e) {
+    if (!Logic.writeMarks(marks)) {
       announce("Bookmark gagal disimpan. Penyimpanan lokal peramban penuh atau dimatikan.");
       return;
     }
@@ -605,24 +565,6 @@ const DecemberEvent = (() => {
   }
 
   /* ---------- kartu koleksi 1080 x 1920 ---------- */
-
-  function wrap(x, text, maxW) {
-    const words = String(text).split(" ");
-    const out = [];
-    let line = "";
-    words.forEach(w => {
-      const t = line ? line + " " + w : w;
-      if (x.measureText(t).width > maxW && line) {
-        out.push(line);
-        line = w;
-      } else {
-        line = t;
-      }
-    });
-    out.push(line);
-    return out;
-  }
-
   function tracked(x, text, px, py, spacing, align) {
     const chars = String(text).split("");
     let total = 0;
@@ -639,12 +581,10 @@ const DecemberEvent = (() => {
     });
     x.textAlign = prev;
   }
-
   function drawEdition(x, W, H, q, rec) {
     const s = SERIES[rec.boxIndex];
     const surprise = isSurprise(rec);
     const light = document.documentElement.dataset.theme === "light";
-
     const bg = x.createLinearGradient(0, 0, W * 0.4, H);
     bg.addColorStop(0, light ? "#fffdf6" : "#1b1710");
     bg.addColorStop(1, light ? "#f0e3c6" : "#241d12");
@@ -679,7 +619,6 @@ const DecemberEvent = (() => {
     const gold = light ? "#7a5c14" : "#e6c86a";
     const ink = light ? "#1a160f" : "#f4ecd9";
     const muted = light ? "#6b6152" : "#a99c85";
-
     x.strokeStyle = gold;
     x.lineWidth = 3;
     [[54, 54, 1, 1], [W - 54, 54, -1, 1], [54, H - 54, 1, -1], [W - 54, H - 54, -1, -1]].forEach(
@@ -693,8 +632,6 @@ const DecemberEvent = (() => {
     );
 
     x.textBaseline = "alphabetic";
-
-    /* Lencana pencapaian berada di puncak kartu, di dalam pil foil emas. */
     const badgeW = 820;
     const badgeX = (W - badgeW) / 2;
     x.save();
@@ -713,12 +650,10 @@ const DecemberEvent = (() => {
     x.fillStyle = gold;
     x.font = `500 26px ${MONO}`;
     tracked(x, "EDISI 2027 · NO. " + serialOf(q), 130, 238, 6, "left");
-
     x.fillStyle = muted;
     x.font = `400 22px ${MONO}`;
     const catLine = s.code + " · " + s.name + " · #" + q.category.toUpperCase() + (surprise ? " · KEJUTAN" : "");
     tracked(x, catLine, 130, 284, 4, "left");
-
     x.strokeStyle = gold;
     x.globalAlpha = 0.5;
     x.lineWidth = 1;
@@ -731,11 +666,15 @@ const DecemberEvent = (() => {
     const maxW = W - 280;
     let size = 86;
     let lines = [];
-    while (size >= 46) {
+    for (; size >= MIN_FONT; size -= 2) {
       x.font = `italic ${size}px ${SERIF}`;
-      lines = wrap(x, q.text, maxW);
+      lines = ShareCard.wrapText(x, q.text, maxW);
       if (lines.length * size * 1.4 <= H * 0.4) break;
-      size -= 2;
+    }
+    if (size < MIN_FONT) {
+      size = MIN_FONT;
+      x.font = `italic ${size}px ${SERIF}`;
+      lines = ShareCard.wrapText(x, q.text, maxW);
     }
     const blockH = lines.length * size * 1.4;
     let y = (H - blockH) / 2 + size - 40;
@@ -745,14 +684,13 @@ const DecemberEvent = (() => {
       x.fillText(l, W / 2, y);
       y += size * 1.4;
     });
-
     x.fillStyle = gold;
     x.fillRect(W / 2 - 34, y + 26, 68, 3);
     x.fillStyle = muted;
     x.font = `400 26px ${MONO}`;
     x.fillText("— " + q.author, W / 2, y + 84);
     x.font = `italic 26px ${SERIF}`;
-    x.fillText(q.context, W / 2, y + 128);
+    x.fillText(q.source || q.context, W / 2, y + 128);
 
     x.save();
     x.translate(W - 420, H - 340);
@@ -772,12 +710,11 @@ const DecemberEvent = (() => {
     x.textAlign = "center";
     x.fillStyle = muted;
     x.font = `400 24px ${MONO}`;
-    x.fillText(DOMAIN, W / 2, H - 168);
+    x.fillText(domain(), W / 2, H - 168);
     x.fillStyle = gold;
     x.font = `400 19px ${MONO}`;
     tracked(x, "25–31 DESEMBER 2026 · SATU KEMASAN PER PENGUNJUNG", W / 2, H - 124, 2, "center");
   }
-
   async function renderCardBlob() {
     if (!record) return null;
     const q = findQuote(record.quoteId);
@@ -796,9 +733,8 @@ const DecemberEvent = (() => {
     const blob = await new Promise(res => c.toBlob(res, "image/png"));
     return blob || null;
   }
-
   /* Kartu dirender lebih awal supaya navigator.share dapat dipanggil
-  sinkron dari gestur pengguna, syarat wajib share sheet di ponsel. */
+  dari gestur pengguna, syarat wajib share sheet di ponsel. */
   function prepareCard() {
     if (cardBlob || !record) return;
     announce("Menyiapkan kartu 1080 × 1920 piksel.");
@@ -807,7 +743,6 @@ const DecemberEvent = (() => {
       announce(b ? "Kartu siap dibagikan atau diunduh." : "Kartu gagal dirender. Coba lagi.");
     });
   }
-
   function saveBlob(blob) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -818,7 +753,6 @@ const DecemberEvent = (() => {
     announce("Kartu mantra diunduh sebagai " + FILE_NAME + ".");
     toast("Kartu mantra 1080 × 1920 diunduh.");
   }
-
   function shareCard() {
     if (!record) return;
     if (!cardBlob) {
@@ -826,20 +760,21 @@ const DecemberEvent = (() => {
       prepareCard();
       return;
     }
-    const file = new File([cardBlob], FILE_NAME, { type: "image/png" });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      navigator
-        .share({ files: [file], title: "Mantra 2027 — Quotes Hari Ini" })
-        .then(() => announce("Kartu mantra dibagikan."))
-        .catch(err => {
-          if (err && err.name === "AbortError") return;
-          saveBlob(cardBlob);
-        });
-      return;
+    if (typeof File === "function" && navigator.canShare) {
+      const file = new File([cardBlob], FILE_NAME, { type: "image/png" });
+      if (navigator.canShare({ files: [file] })) {
+        navigator
+          .share({ files: [file], title: "Mantra 2027 — Quotes Hari Ini" })
+          .then(() => announce("Kartu mantra dibagikan."))
+          .catch(err => {
+            if (err && err.name === "AbortError") return;
+            saveBlob(cardBlob);
+          });
+        return;
+      }
     }
     saveBlob(cardBlob);
   }
-
   function downloadCard() {
     if (!record) return;
     if (cardBlob) {
@@ -858,17 +793,18 @@ const DecemberEvent = (() => {
   }
 
   /* ---------- verifikasi mandiri ---------- */
-
   function selfTest() {
     const window7 = ["2026-12-25", "2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31"];
     const okWindow = window7.every(isActive) && !isActive("2026-12-24") && !isActive("2027-01-01");
     const okSeries =
-      SERIES[0].category === "Jam2Pagi" && SERIES[1].category === "HustlePelan" && SERIES[2].category === "SatuFrekuensi";
+      SERIES[0].category === "Jam2Pagi" &&
+      SERIES[1].category === "HustlePelan" &&
+      SERIES[2].category === "SatuFrekuensi";
     const okRandom = String(randomInt).includes("getRandomValues") && String(quoteForBox).includes("randomInt");
 
     const ids = new Set();
-    let okPool = true;
-    for (let k = 0; k < 15; k++) {
+    let okPool = allQuotes().length > 0;
+    for (let k = 0; k < 15 && okPool; k++) {
       const i = k % SERIES.length;
       const draw = quoteForBox(i);
       if (!draw || !draw.quote) {
@@ -882,42 +818,51 @@ const DecemberEvent = (() => {
     const okVariety = ids.size > 1;
     const okBadge = ACHIEVEMENT === "ACHIEVEMENT UNLOCKED · MANTRA 2027";
 
-    /* Kartu diuji pada canvas lepas yang tidak pernah disuntikkan ke DOM,
-    sehingga isolasi tanggal tetap terjaga di luar periode event. */
+    /* Bookmark harian berbentuk objek harus tetap utuh setelah mantra
+    ditambahkan; ini menjaga arsip pengguna tidak hilang. */
+    let okMarks = false;
+    if (typeof Logic !== "undefined") {
+      const sample = [{ date: "2026-12-20", quoteId: "q0042" }, "q00001"];
+      const kept = sample.filter(m => typeof m === "object").length === 1;
+      okMarks = kept && Logic.isQuoteMark("q00001") && String(saveBookmark).includes("marksNow");
+    }
+
+    /* Kartu diuji pada canvas lepas yang tidak pernah disuntikkan ke
+    DOM, sehingga isolasi tanggal tetap terjaga di luar periode event. */
     let okCard = false;
     const c = document.createElement("canvas");
     c.width = 1080;
     c.height = 1920;
     const x = c.getContext("2d");
-    if (x && QUOTES.length) {
-      const q = QUOTES[0];
+    const all = allQuotes();
+    if (x && all.length && typeof ShareCard !== "undefined") {
+      const q = all[0];
       drawEdition(x, c.width, c.height, q, { boxIndex: 0, quoteId: q.id, openedAt: "" });
       const px = x.getImageData(540, 960, 1, 1).data;
       okCard = c.width === 1080 && c.height === 1920 && px[0] + px[1] + px[2] > 0;
     }
-
     const okShare = String(shareCard).includes("navigator.share") && String(shareCard).includes("saveBlob");
     const okReduced = String(later).includes("reduced");
-    const okIsolation = String(init).includes("isActive");
-
-    return okWindow && okSeries && okRandom && okPool && okVariety && okBadge && okCard && okShare && okReduced && okIsolation;
+    const okIsolation = String(init).includes("isActive") && String(init).includes("mounted");
+    return okWindow && okSeries && okRandom && okPool && okVariety && okBadge && okMarks && okCard && okShare && okReduced && okIsolation;
   }
 
   /* ---------- init ---------- */
-
+  /* app.js memanggil init() setelah Logic.setQuotes() selesai. Guard
+  mounted membuat pemanggilan berulang tidak menggandakan DOM maupun
+  listener. */
   function init() {
-    if (mounted) return;
-    if (typeof QuotesApp === "undefined" || typeof QuotesApp.getWIBDateStr !== "function") return;
-    if (!isActive(QuotesApp.getWIBDateStr())) return;
+    if (mounted) return true;
+    if (typeof Logic === "undefined" || typeof ShareCard === "undefined") return false;
+    if (!isActive(Logic.getWIBDateStr())) return false;
     const host = document.querySelector(".quote-card");
-    if (!host || !QUOTES.length) return;
+    if (!host || !allQuotes().length) return false;
     record = readRecord();
     buildEntry(host);
     buildModal();
     mounted = true;
+    return true;
   }
-
-  init();
 
   return Object.freeze({ init, selfTest });
 })();

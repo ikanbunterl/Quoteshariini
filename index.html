@@ -1,155 +1,224 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-theme="light">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Quotes Hari Ini — Satu kutipan reflektif setiap hari</title>
-<meta name="description" content="Satu kutipan reflektif setiap pukul 00.00 WIB. 300 kutipan dalam kategori Overthinking, Jam2Pagi, HustlePelan, dan SatuFrekuensi. Tanpa feed, tanpa infinite scroll.">
-<meta name="theme-color" content="#0e0e11">
-<meta name="color-scheme" content="light dark">
-<meta property="og:title" content="Quotes Hari Ini">
-<meta property="og:description" content="Satu kutipan reflektif setiap hari, dengan cakrawala kota yang hidup dan soundscape lo-fi.">
-<meta property="og:type" content="website">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 40'%3E%3Cpath d='M16 2c4.6 5.2 2.2 8.6 5.4 12.2C24.8 18 28 21.4 28 26a12 12 0 0 1-24 0c0-5.6 4-8.4 5.6-13C11 9 12.6 5.4 16 2Z' fill='%23f59e0b'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="event-desember.css">
-<script>
-  /* Tema dipasang sebelum CSS melukis layar agar tidak ada kedipan
-  dari terang ke gelap pada perangkat dengan preferensi gelap. */
-  (() => {
-    let saved = null;
-    try { saved = JSON.parse(localStorage.getItem("quotes-theme")); } catch (e) { saved = null; }
-    const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    const theme = saved === "light" || saved === "dark" ? saved : dark ? "dark" : "light";
-    document.documentElement.dataset.theme = theme;
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", theme === "dark" ? "#0e0e11" : "#f7f5f0");
-  })();
-</script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Quotes Hari Ini — Satu kutipan reflektif setiap hari</title>
+  <meta name="description" content="Satu kutipan reflektif setiap pukul 00.00 WIB. Tanpa linimasa panjang, tanpa guliran tanpa batas. Catatan dan bookmark tersimpan di perambanmu.">
+  <meta name="theme-color" content="#f7f5f0">
+  <meta name="color-scheme" content="light dark">
+  <meta property="og:title" content="Quotes Hari Ini">
+  <meta property="og:description" content="Satu kutipan reflektif setiap pukul 00.00 WIB. Baca satu kalimat dengan tenang, lalu lanjutkan harimu.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Quotes Hari Ini">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230e0e11'/%3E%3Ctext x='32' y='46' font-family='Georgia,serif' font-size='44' fill='%23d9a066' text-anchor='middle'%3E%26%238220%3B%3C/text%3E%3C/svg%3E">
+
+  <!-- Tema dipasang sebelum render pertama agar tidak ada kedipan terang/gelap.
+       Kunci dan fallback mengikuti logic.js (quotes-theme). -->
+  <script>
+    (function () {
+      var t = null;
+      try { t = JSON.parse(localStorage.getItem("quotes-theme")); } catch (e) {}
+      if (t !== "dark" && t !== "light") {
+        t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      }
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="event-desember.css">
+
+  <!-- Gaya kritis milik index.html: skeleton pemuatan, panel gagal muat,
+       filter kategori acak, dan baris sumber tokoh. style.css tidak
+       menduplikasi blok ini. -->
+  <style>
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+    }
+    .quote-skeleton { display: grid; gap: .95rem; padding: .4rem 0; }
+    .quote-skeleton .sk {
+      display: block; height: 1rem; border-radius: 6px;
+      background: linear-gradient(90deg,
+        var(--surface-2) 25%,
+        color-mix(in oklab, var(--surface-2) 55%, var(--surface)) 50%,
+        var(--surface-2) 75%);
+      background-size: 200% 100%;
+      animation: skSweep 1.4s ease-in-out infinite;
+    }
+    .sk--meta { width: 42%; height: .7rem; }
+    .sk--context { width: 30%; height: .8rem; }
+    .sk--line { width: 100%; height: 2rem; }
+    .sk--short { width: 72%; }
+    .sk--author { width: 34%; height: .8rem; }
+    @keyframes skSweep { from { background-position: 180% 0; } to { background-position: -80% 0; } }
+    .quote-error { display: grid; gap: .7rem; justify-items: start; padding: .4rem 0; }
+    .quote-error__title { margin: 0; font-size: 1.2rem; font-style: italic; }
+    .quote-error__body { margin: 0; font-size: .9rem; color: var(--muted); line-height: 1.65; }
+    .quote-error code {
+      font-family: var(--mono); font-size: .82em;
+      background: var(--surface-2); padding: .1rem .35rem; border-radius: 5px;
+    }
+    .random-indicator__text { margin: 0; }
+    .random-filters { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .45rem; }
+    .filter-chip {
+      font-family: var(--mono); font-size: .66rem; letter-spacing: .04em;
+      padding: .28rem .6rem; border-radius: 999px; cursor: pointer;
+      border: 1px solid var(--line); background: var(--surface); color: var(--muted);
+      transition: border-color .2s, color .2s, background .2s;
+    }
+    .filter-chip:hover { border-color: var(--accent); color: var(--accent); }
+    .filter-chip.is-active {
+      border-color: var(--accent); color: var(--accent);
+      background: color-mix(in oklab, var(--accent) 12%, transparent);
+    }
+    .quote-source {
+      font-family: var(--mono); font-size: .7rem; letter-spacing: .03em;
+      color: var(--muted); margin: -1.1rem 0 1.5rem;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .quote-skeleton .sk { animation: none; }
+    }
+  </style>
 </head>
 <body>
+  <noscript>
+    <style>#quote-skeleton { display: none; }</style>
+    <div class="noscript">
+      <p>Quotes Hari Ini butuh JavaScript. Aplikasi ini memilih quote harianmu secara lokal di perangkat. Mohon aktifkan JavaScript untuk melanjutkan.</p>
+    </div>
+  </noscript>
 
-<a class="skip" href="#quote-main">Lewati ke quote</a>
-<canvas id="ambient-canvas" aria-hidden="true"></canvas>
+  <a class="skip" href="#quote-main">Lewati ke quote</a>
+  <canvas id="ambient-canvas" aria-hidden="true"></canvas>
 
-<header class="site-head">
-  <a class="brand" href="./">Quotes Hari Ini</a>
+  <header class="site-head">
+    <button class="brand" type="button" data-action="today">Quotes Hari Ini</button>
+    <div class="head-tools">
+      <button class="chip chip--streak" id="streak" type="button" data-action="open-auth" hidden></button>
 
-  <div class="head-tools">
-    <button class="chip chip--streak" id="streak" type="button" data-action="open-auth" hidden></button>
+      <div class="audio-capsule" id="audio-capsule">
+        <button class="audio-capsule__play" type="button" data-action="toggle-audio" aria-label="Putar atau jeda soundscape">
+          <span class="audio-capsule__dot" id="audio-dot" aria-hidden="true"></span>
+          <span class="eq" id="audio-eq" hidden aria-hidden="true"><span class="eq__bar"></span><span class="eq__bar"></span><span class="eq__bar"></span></span>
+          <span class="audio-capsule__label" id="audio-label">Suara</span>
+        </button>
+        <button class="audio-capsule__next" type="button" data-action="next-track" aria-label="Trek berikutnya">⏭</button>
+        <button class="audio-capsule__menu" type="button" data-action="open-audio" aria-label="Buka mixer soundscape">▾</button>
+      </div>
 
-    <div class="audio-capsule" id="audio-capsule">
-      <button class="audio-capsule__play" type="button" data-action="toggle-audio"
-              title="Putar atau jeda soundscape lo-fi" aria-label="Putar atau jeda soundscape lo-fi" aria-pressed="false">
-        <span class="audio-capsule__dot" id="audio-dot" aria-hidden="true"></span>
-        <span class="eq" id="audio-eq" hidden aria-hidden="true"><span class="eq__bar"></span><span class="eq__bar"></span><span class="eq__bar"></span></span>
-        <span class="audio-capsule__label" id="audio-label">Suara</span>
-      </button>
-      <button class="audio-capsule__next" type="button" data-action="next-track"
-              title="Trek soundscape berikutnya" aria-label="Trek soundscape berikutnya">⏭</button>
-      <button class="audio-capsule__menu" type="button" data-action="open-audio"
-              title="Buka mixer soundscape dan timer fokus" aria-label="Buka mixer soundscape dan timer fokus">▾</button>
+      <button class="icon-btn" type="button" data-action="toggle-theme" aria-label="Ganti tema terang atau gelap"><span id="theme-icon">◐</span></button>
+      <button class="icon-btn" type="button" data-action="toggle-zen" aria-label="Mode hening" aria-pressed="false">☯</button>
+      <button class="chip" id="auth-btn" type="button" data-action="open-auth">Masuk</button>
+    </div>
+  </header>
+
+  <main id="quote-main">
+    <div class="random-indicator" id="random-indicator" hidden>
+      <p class="random-indicator__text">Menampilkan kutipan acak · <button class="link" type="button" data-action="today">Kembali ke hari ini</button></p>
+      <div class="random-filters" id="random-filters" role="group" aria-label="Filter kategori kutipan acak">
+        <button class="filter-chip is-active" type="button" data-action="random-filter" data-cat="all" aria-pressed="true">Semua</button>
+        <button class="filter-chip" type="button" data-action="random-filter" data-cat="Overthinking" aria-pressed="false">#Overthinking</button>
+        <button class="filter-chip" type="button" data-action="random-filter" data-cat="Jam2Pagi" aria-pressed="false">#Jam2Pagi</button>
+        <button class="filter-chip" type="button" data-action="random-filter" data-cat="HustlePelan" aria-pressed="false">#HustlePelan</button>
+        <button class="filter-chip" type="button" data-action="random-filter" data-cat="SatuFrekuensi" aria-pressed="false">#SatuFrekuensi</button>
+      </div>
     </div>
 
-    <button class="icon-btn" type="button" data-action="toggle-theme"
-            title="Ganti tema terang atau gelap" aria-label="Ganti tema terang atau gelap"><span id="theme-icon">◐</span></button>
+    <section class="quote-card" aria-label="Kutipan hari ini" aria-busy="true">
+      <!-- Skeleton tampil sampai quotes.json selesai diparsing (PRD §3.1). -->
+      <div class="quote-skeleton" id="quote-skeleton" role="status">
+        <span class="sr-only">Memuat kutipan…</span>
+        <span class="sk sk--meta" aria-hidden="true"></span>
+        <span class="sk sk--context" aria-hidden="true"></span>
+        <span class="sk sk--line" aria-hidden="true"></span>
+        <span class="sk sk--line sk--short" aria-hidden="true"></span>
+        <span class="sk sk--author" aria-hidden="true"></span>
+      </div>
 
-    <button class="icon-btn" type="button" data-action="toggle-zen"
-            title="Mode hening — tekan Escape untuk keluar" aria-label="Mode hening" aria-pressed="false">☯</button>
+      <!-- Panel gagal muat: file:// tanpa server lokal, atau JSON rusak. -->
+      <div class="quote-error" id="quote-error" hidden>
+        <p class="quote-error__title">Kutipan gagal dimuat.</p>
+        <p class="quote-error__body">
+          Kalau kamu membuka berkas ini langsung dari folder (<code>file://</code>), jalankan server lokal dulu,
+          misalnya <code>python3 -m http.server 8080</code>, lalu buka <code>http://localhost:8080</code>.
+          Kalau situs sudah online, coba muat ulang halaman.
+        </p>
+        <button class="btn" type="button" data-action="reload-page">Muat ulang halaman</button>
+      </div>
 
-    <button class="chip" id="auth-btn" type="button" data-action="open-auth"
-            title="Masuk atau buka profil akun dan Avatar Api">Masuk</button>
-  </div>
-</header>
+      <div id="quote-content" hidden>
+        <p class="quote-meta">
+          <time id="quote-date" datetime=""></time>
+          <span class="sep" aria-hidden="true">·</span>
+          <span class="tag" id="quote-category"></span>
+        </p>
+        <p class="quote-context" id="quote-context"></p>
+        <blockquote class="quote-text" id="quote-text" aria-live="polite"></blockquote>
+        <p class="quote-author" id="quote-author"></p>
+        <p class="quote-source" id="quote-source" hidden></p>
 
-<main id="quote-main">
-  <p class="random-indicator" id="random-indicator" hidden>
-    Menampilkan kutipan acak ·
-    <button class="link" type="button" data-action="today">Kembali ke hari ini</button>
-  </p>
+        <button class="note-toggle" id="note-toggle" type="button" data-action="toggle-note" aria-expanded="false" aria-controls="margin-note">Catatan</button>
+        <input class="margin-note" id="margin-note" type="text" maxlength="500" placeholder="Tulis catatan kecil untuk hari ini…" aria-label="Catatan pribadi untuk kutipan hari ini">
 
-  <article class="quote-card">
-    <p class="quote-meta">
-      <time id="quote-date" datetime=""></time>
-      <span class="sep" aria-hidden="true">·</span>
-      <span class="tag" id="quote-category"></span>
+        <div class="quote-actions">
+          <button class="act" id="btn-bookmark" type="button" data-action="bookmark" aria-pressed="false"><span class="act__ico" aria-hidden="true">♡</span><span class="act__label">Simpan</span></button>
+          <button class="act" type="button" data-action="open-share"><span class="act__ico" aria-hidden="true">↗</span><span class="act__label">Bagikan</span></button>
+          <button class="act" type="button" data-action="copy-plain"><span class="act__ico" aria-hidden="true">⧉</span><span class="act__label">Salin</span></button>
+          <button class="act" type="button" data-action="random"><span class="act__ico" aria-hidden="true">⟳</span><span class="act__label">Acak</span></button>
+        </div>
+
+        <nav class="quote-nav" aria-label="Navigasi hari">
+          <button class="ghost" id="btn-prev" type="button" data-action="prev-day">← Kemarin</button>
+          <button class="ghost" id="btn-today" type="button" data-action="today" hidden>Hari ini</button>
+          <button class="ghost" id="btn-next" type="button" data-action="next-day" hidden>Besok →</button>
+          <p class="countdown" id="countdown"></p>
+        </nav>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-foot">
+    <p>© 2026 Quotes Hari Ini ·
+      <button class="link" type="button" data-action="open-info" data-tab="tentang">Tentang</button> ·
+      <button class="link" type="button" data-action="open-info" data-tab="tos">Ketentuan</button> ·
+      <button class="link" type="button" data-action="open-info" data-tab="privacy">Privasi</button> ·
+      <button class="link" type="button" data-action="open-info" data-tab="refund">Pengembalian Dana</button> ·
+      <button class="link" type="button" data-action="open-pricing">Paket</button>
     </p>
-    <p class="quote-context" id="quote-context"></p>
-    <blockquote class="quote-text" id="quote-text"></blockquote>
-    <p class="quote-author" id="quote-author"></p>
+    <p class="site-foot__meta">Satu kutipan reflektif setiap pukul 00.00 WIB · dokumen legal v<span id="legal-version"></span></p>
+  </footer>
 
-    <button class="note-toggle" id="note-toggle" type="button" data-action="toggle-note"
-            aria-expanded="false" aria-controls="margin-note"
-            title="Tulis catatan pribadi untuk tanggal ini">Catatan</button>
-    <textarea class="margin-note" id="margin-note" rows="3" maxlength="600"
-              aria-label="Catatan pribadi untuk tanggal ini"
-              placeholder="Tulis catatan pribadi untuk tanggal ini. Tersimpan hanya di peramban ini."></textarea>
-  </article>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <div class="overlay" id="overlay" hidden></div>
 
-  <div class="quote-actions">
-    <button class="act" id="btn-bookmark" type="button" data-action="bookmark" aria-pressed="false" title="Simpan kutipan ini ke koleksi">
-      <span class="act__ico" aria-hidden="true">♡</span><span class="act__label">Simpan</span>
-    </button>
-    <button class="act" type="button" data-action="open-share" title="Buat kartu PNG untuk dibagikan">
-      <span class="act__ico" aria-hidden="true">↗</span><span class="act__label">Bagikan</span>
-    </button>
-    <button class="act" type="button" data-action="copy-plain" title="Salin teks kutipan beserta tautannya">
-      <span class="act__ico" aria-hidden="true">⧉</span><span class="act__label">Salin</span>
-    </button>
-    <button class="act" type="button" data-action="random" title="Tampilkan kutipan acak">
-      <span class="act__ico" aria-hidden="true">⟳</span><span class="act__label">Acak</span>
-    </button>
-  </div>
-
-  <nav class="quote-nav" aria-label="Navigasi kutipan harian">
-    <button class="ghost" id="btn-prev" type="button" data-action="prev-day" title="Kutipan hari sebelumnya (panah kiri)">← Kemarin</button>
-    <button class="ghost" id="btn-today" type="button" data-action="today" title="Kembali ke kutipan hari ini" hidden>Hari ini</button>
-    <button class="ghost" id="btn-next" type="button" data-action="next-day" title="Kutipan hari berikutnya (panah kanan)" hidden>Besok →</button>
-    <p class="countdown" id="countdown"></p>
-  </nav>
-</main>
-
-<footer class="site-foot">
-  <p>
-    © 2026 Quotes Hari Ini ·
-    <button class="link" type="button" data-action="open-info" data-tab="tentang">Tentang</button> ·
-    <button class="link" type="button" data-action="open-info" data-tab="tos">Ketentuan</button> ·
-    <button class="link" type="button" data-action="open-info" data-tab="privacy">Privasi</button> ·
-    <button class="link" type="button" data-action="open-info" data-tab="refund">Pengembalian Dana</button> ·
-    <button class="link" type="button" data-action="open-pricing">Paket</button>
-  </p>
-  <p class="site-foot__meta">dokumen legal v<span id="legal-version"></span></p>
-</footer>
-
-<div class="overlay" id="overlay" hidden></div>
-
-<div class="dialog" id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" hidden>
-  <div class="dialog__panel">
-    <div class="dialog__head">
-      <h2 class="dialog__title" id="dialog-title"></h2>
-      <button class="icon-btn" type="button" data-action="close" aria-label="Tutup dialog" title="Tutup (Escape)">✕</button>
+  <div class="dialog" id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" hidden>
+    <div class="dialog__panel">
+      <div class="dialog__head">
+        <h2 class="dialog__title" id="dialog-title"></h2>
+        <button class="icon-btn" type="button" data-action="close" aria-label="Tutup dialog">✕</button>
+      </div>
+      <div class="tabs" id="dialog-tabs" role="tablist" hidden></div>
+      <div class="dialog__body" id="dialog-body"></div>
     </div>
-    <div class="tabs" id="dialog-tabs" role="tablist" hidden></div>
-    <div class="dialog__body" id="dialog-body"></div>
   </div>
-</div>
 
-<div class="toasts" id="toasts" aria-live="polite"></div>
-
-<noscript>
-  <p class="noscript">
-    Quotes Hari Ini butuh JavaScript. Aplikasi ini memilih quote harianmu secara lokal di perangkat.
-    Mohon aktifkan JavaScript untuk melanjutkan.
-  </p>
-</noscript>
-
-<script src="data.js"></script>
-<script src="audio.js"></script>
-<script src="ambient.js"></script>
-<script src="app.js"></script>
-<script src="event-desember.js"></script>
+  <!-- Urutan muat PRD §3: konstanta dulu, modul murni, lalu orkestrator.
+       quotes.json tidak dimuat lewat tag script; app.js mem-fetch-nya,
+       membangun indeks Map, merender kutipan, lalu memanggil
+       DecemberEvent.init() setelah data siap. -->
+  <script src="config.js"></script>
+  <script src="legal.js"></script>
+  <script src="streak.js"></script>
+  <script src="logic.js"></script>
+  <script src="share-card.js"></script>
+  <script src="audio.js"></script>
+  <script src="ambient.js"></script>
+  <script src="event-desember.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>

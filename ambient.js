@@ -1,24 +1,41 @@
 /* ============================================================
-Quotes Hari Ini — ambient.js (v6.4)
-Perubahan v6.4: bulan sabit dirender pada offscreen canvas dan
-dipotong memakai destination-out sehingga lekuknya transparan sejati,
-bianglala kota berputar lambat pada lapisan tengah cakrawala, serta
-kereta gantung muncul lebih sering dengan dua kabin berlawanan arah.
-Kalibrasi v6.3 dipertahankan: resize mobile tanpa kedip, pesawat searah
-gerak beserta contrail, awan kumulus bervolume, palet siluet hangat.
+Quotes Hari Ini — ambient.js (v7.0 · revisi 2)
+Kanvas latar kota dinamis berbasis jam WIB.
+
+Revisi 2: kereta gantung dirombak menjadi satu rangkaian 3–4 kabin
+yang melintas dari ujung layar ke ujung layar dengan mekanik sama
+seperti kereta api (muncul di satu tepi, hilang di tepi seberang,
+lalu menunggu jeda). Kabel membentang penuh selebar layar, dan dua
+menara truss berfungsi sebagai penyangga antara, bukan titik ujung.
+
+Kalibrasi lain dipertahankan: bulan sabit offscreen destination-out,
+resize ponsel tanpa kedip, pesawat searah gerak beserta contrail,
+awan kumulus bervolume, dan seluruh kode bianglala tetap terhapus.
 ============================================================ */
 
 const AmbientCanvas = (() => {
+  "use strict";
+
   const DAY = 86400000;
   const WIB = 7 * 3600000;
   const FRAME_MS = 1000 / 30;
   const TAU = Math.PI * 2;
 
-  /* Kecepatan sudut bianglala dan jeda kemunculan kereta gantung
-  dipisahkan sebagai konstanta agar dapat diverifikasi selfTest(). */
-  const FERRIS_SPEED = 0.00025;
-  const GONDOLA_GAP_MIN = 6000;
-  const GONDOLA_GAP_MAX = 12000;
+  /* Konstanta kereta gantung dipisah agar selfTest() dapat memverifikasi
+  angka tanpa menebak dari hasil gambar. */
+  const TRAM_GAP_MIN = 6000;
+  const TRAM_GAP_MAX = 12000;
+  const MAIN_CABLE_W = 1.6;
+  const HAUL_CABLE_W = 0.9;
+  const HAUL_OFFSET = 5;
+  const CABIN_W = 26;
+  const CABIN_H = 12;
+  const CABIN_WINDOWS = 4;
+  const TRAM_CABIN_MIN = 3;
+  const TRAM_CABIN_MAX = 4;
+  const TRAM_SPACING = 42;
+  const TRAM_INK_LIGHT = "rgba(75, 68, 58, 0.85)";
+  const TRAM_INK_DARK = "rgba(118, 132, 170, 0.78)";
 
   let canvas, ctx;
   let moonCanvas = null;
@@ -43,23 +60,14 @@ const AmbientCanvas = (() => {
   let ncPillars = [];
   let ncClouds = [];
   let ncSmoke = [];
-  let ncFerris = [];
-  let ncGondolas = [];
+  let ncTram = null;
   let ncPlane = null;
   let ncTrain = null;
 
-  function rand(a, b) {
-    return a + Math.random() * (b - a);
-  }
-  function pick(arr) {
-    return arr[Math.floor(Math.random() * arr.length)];
-  }
-  function lerp(a, b, t) {
-    return a + (b - a) * t;
-  }
-  function clamp(n, a, b) {
-    return Math.max(a, Math.min(b, n));
-  }
+  function rand(a, b) { return a + Math.random() * (b - a); }
+  function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
   function hexToRgb(hex) {
     const n = parseInt(hex.slice(1), 16);
     return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
@@ -71,12 +79,8 @@ const AmbientCanvas = (() => {
       Math.round(lerp(a[2], b[2], t))
     ];
   }
-  function rgbStr(c) {
-    return `rgb(${c[0]},${c[1]},${c[2]})`;
-  }
-  function rgbaStr(c, a) {
-    return `rgba(${c[0]},${c[1]},${c[2]},${a})`;
-  }
+  function rgbStr(c) { return `rgb(${c[0]},${c[1]},${c[2]})`; }
+  function rgbaStr(c, a) { return `rgba(${c[0]},${c[1]},${c[2]},${a})`; }
 
   const SKY_KEYS = [
     { h: 0, c: ["#070a14", "#11162b", "#1c1830"], star: 1, win: 1 },
@@ -110,12 +114,12 @@ const AmbientCanvas = (() => {
     };
   }
 
+  /* ---------- siklus hidup ---------- */
   function init() {
     canvas = document.getElementById("ambient-canvas");
     if (!canvas) return;
     ctx = canvas.getContext("2d");
     if (!ctx) return;
-
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
     reduced = mq.matches;
     const onMotionPref = e => {
@@ -129,31 +133,19 @@ const AmbientCanvas = (() => {
     };
     if (mq.addEventListener) mq.addEventListener("change", onMotionPref);
     else if (mq.addListener) mq.addListener(onMotionPref);
-
     window.addEventListener("resize", resize);
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) stop();
       else start();
     });
-
     resize();
     start();
-
-    // Pemeriksaan mandiri: lintasan gondola wajib penuh dan melengkung ke bawah.
-    const g0 = gondolaPoint(0);
-    const g1 = gondolaPoint(1);
-    console.assert(g0.x === -40 && g1.x === W + 40, "lintasan gondola tidak dari tepi ke tepi");
-    console.assert(
-      gondolaPoint(0.5).y > Math.max(H * 0.34, H * 0.31),
-      "kelengkungan kabel gondola salah"
-    );
   }
 
   function resize() {
     if (!canvas) return;
     const newW = window.innerWidth;
     const newH = window.innerHeight;
-
     // Perubahan tinggi kecil (bilah alamat ponsel) tidak boleh mereset bitmap,
     // karena reset mengosongkan kanvas dan memicu kedip. Bitmap lama diregangkan
     // lewat CSS sehingga proporsi lanskap tetap sama.
@@ -161,7 +153,6 @@ const AmbientCanvas = (() => {
       canvas.style.height = newH + "px";
       return;
     }
-
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     W = newW;
     H = newH;
@@ -170,7 +161,6 @@ const AmbientCanvas = (() => {
     canvas.style.width = W + "px";
     canvas.style.height = H + "px";
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
     const widthChanged = W !== lastW;
     if (!initialized || widthChanged) {
       const oldW = lastW || W;
@@ -309,10 +299,7 @@ const AmbientCanvas = (() => {
 
     ncSmoke = [];
     const smokeCount = 2 + Math.floor(Math.random() * 2);
-    const lowPick = ncLow
-      .slice()
-      .sort(() => Math.random() - 0.5)
-      .slice(0, smokeCount);
+    const lowPick = ncLow.slice().sort(() => Math.random() - 0.5).slice(0, smokeCount);
     lowPick.forEach(b => {
       ncSmoke.push({ b, u: rand(0.3, 0.7), particles: [] });
     });
@@ -322,18 +309,18 @@ const AmbientCanvas = (() => {
       ncPillars.push({ x: px });
     }
 
-    rebuildFerris();
-
-    /* Dua slot kereta gantung dengan arah tetap berlawanan sehingga kedua
-    kabin tidak pernah bergerak searah pada saat yang bersamaan. */
-    ncGondolas = [0, 1].map(i => ({
-      x: i === 0 ? -40 : W + 40,
-      dir: i === 0 ? 1 : -1,
+    /* Satu rangkaian kereta gantung. Mekaniknya meniru kereta api:
+    arah dan jumlah kabin diacak tiap kemunculan, melintas penuh dari
+    satu tepi layar ke tepi seberang, lalu menunggu jeda. */
+    ncTram = {
+      x: -40,
+      dir: 1,
       active: false,
-      nextAt: Date.now() + 2200 + i * 3200 + Math.random() * 2600,
-      speed: rand(0.28, 0.42),
-      phase: rand(0, TAU)
-    }));
+      nextAt: Date.now() + 3000 + Math.random() * 3000,
+      speed: rand(0.5, 0.75),
+      count: TRAM_CABIN_MIN,
+      spacing: TRAM_SPACING
+    };
 
     ncTrain = {
       x: -400,
@@ -352,27 +339,6 @@ const AmbientCanvas = (() => {
       speed: rand(0.16, 0.28),
       dir: 1
     };
-  }
-
-  /* Bianglala ditempatkan pada lapisan tengah: di depan gedung jauh,
-  di belakang gedung dekat, sehingga kakinya tertutup siluet kota. */
-  function rebuildFerris() {
-    ncFerris = [];
-    const count = W < 620 ? 1 : Math.random() < 0.55 ? 2 : 1;
-    const slots = count === 1 ? [pick([0.24, 0.68])] : [0.22, 0.74];
-    slots.forEach(fx => {
-      const r = clamp(W * 0.052, 28, 70);
-      const hubY = H * rand(0.4, 0.47);
-      ncFerris.push({
-        hubX: W * fx + rand(-W * 0.03, W * 0.03),
-        hubY,
-        r,
-        baseY: hubY + r * 1.7,
-        spokes: 12,
-        offset: rand(0, TAU),
-        dir: Math.random() < 0.5 ? 1 : -1
-      });
-    });
   }
 
   function start() {
@@ -404,12 +370,13 @@ const AmbientCanvas = (() => {
     const now = Date.now();
     updateTrain(dt, now);
     updatePlane(dt, now);
-    updateGondola(dt, now);
+    updateTrams(dt, now);
     updateClouds(dt);
     updateSmoke(dt);
     drawFrame();
   }
 
+  /* ---------- pembaruan gerak ---------- */
   function updateTrain(dt, now) {
     if (reduced || !ncTrain) return;
     if (!ncTrain.active) {
@@ -456,24 +423,32 @@ const AmbientCanvas = (() => {
     }
   }
 
-  function updateGondola(dt, now) {
-    if (reduced || !ncGondolas.length) return;
-    ncGondolas.forEach(g => {
-      if (!g.active) {
-        if (now > g.nextAt) {
-          g.active = true;
-          g.speed = rand(0.28, 0.42);
-          g.phase = rand(0, TAU);
-          g.x = g.dir > 0 ? -40 : W + 40;
-        }
-        return;
+  /* Rangkaian kabin muncul dari tepi layar, melintas penuh, lalu hilang
+  di tepi seberang. Posisi acuan adalah kabin terdepan; kabin lain
+  membuntuti dengan jarak tetap di belakangnya. */
+  function updateTrams(dt, now) {
+    if (reduced || !ncTram) return;
+    if (!ncTram.active) {
+      if (now > ncTram.nextAt) {
+        ncTram.active = true;
+        ncTram.dir = Math.random() < 0.5 ? 1 : -1;
+        ncTram.count = TRAM_CABIN_MIN + Math.floor(Math.random() * (TRAM_CABIN_MAX - TRAM_CABIN_MIN + 1));
+        ncTram.speed = rand(0.5, 0.75);
+        const g = tramGeom();
+        ncTram.x = ncTram.dir > 0 ? g.x0 : g.x1;
       }
-      g.x += g.speed * g.dir * (dt / 16.67);
-      if ((g.dir > 0 && g.x > W + 60) || (g.dir < 0 && g.x < -60)) {
-        g.active = false;
-        g.nextAt = now + GONDOLA_GAP_MIN + Math.random() * (GONDOLA_GAP_MAX - GONDOLA_GAP_MIN);
-      }
-    });
+      return;
+    }
+    ncTram.x += ncTram.speed * ncTram.dir * (dt / 16.67);
+    const g = tramGeom();
+    const totalLen = (ncTram.count - 1) * ncTram.spacing;
+    if (
+      (ncTram.dir > 0 && ncTram.x > g.x1 + totalLen + 60) ||
+      (ncTram.dir < 0 && ncTram.x < g.x0 - totalLen - 60)
+    ) {
+      ncTram.active = false;
+      ncTram.nextAt = now + TRAM_GAP_MIN + Math.random() * (TRAM_GAP_MAX - TRAM_GAP_MIN);
+    }
   }
 
   function updateClouds(dt) {
@@ -508,17 +483,220 @@ const AmbientCanvas = (() => {
     });
   }
 
+  /* ---------- geometri kereta gantung ---------- */
+  /* Kabel membentang penuh dari tepi kiri ke tepi layar kanan. Titik
+  kontrol berada di tengah horizontal sehingga x(t) linear dan posisi
+  kabin dapat dipetakan langsung dari koordinat x. */
+  function tramGeom() {
+    const x0 = -40;
+    const x1 = W + 40;
+    const y0 = H * 0.35;
+    const y1 = H * 0.29;
+    return {
+      x0, x1, y0, y1,
+      cx: (x0 + x1) / 2,
+      cy: Math.max(y0, y1) + W * 0.035
+    };
+  }
+
+  function tramPoint(t) {
+    const g = tramGeom();
+    const mt = 1 - t;
+    return {
+      x: g.x0 + (g.x1 - g.x0) * t,
+      y: mt * mt * g.y0 + 2 * mt * t * g.cy + t * t * g.y1
+    };
+  }
+
+  function tramXtoT(x) {
+    const g = tramGeom();
+    return (x - g.x0) / (g.x1 - g.x0);
+  }
+
+  /* Menara truss sebagai penyangga antara, bukan titik ujung kabel. */
+  function pylonXs() {
+    return W >= 620 ? [W * 0.14, W * 0.86] : [W * 0.05, W * 0.95];
+  }
+
+  function drawPylon(x, topY, baseY, ink, now) {
+    const h = baseY - topY;
+    if (h <= 24) return;
+    const bw = clamp(W * 0.02, 13, 28);
+    const tw = clamp(W * 0.007, 5, 11);
+    const segs = 6;
+    ctx.save();
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x - bw, baseY);
+    ctx.lineTo(x - tw, topY);
+    ctx.moveTo(x + bw, baseY);
+    ctx.lineTo(x + tw, topY);
+    ctx.stroke();
+
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      const y = baseY - h * t;
+      const hw = lerp(bw, tw, t);
+      ctx.moveTo(x - hw, y);
+      ctx.lineTo(x + hw, y);
+      if (i < segs) {
+        const t2 = (i + 1) / segs;
+        const y2 = baseY - h * t2;
+        const hw2 = lerp(bw, tw, t2);
+        ctx.moveTo(x - hw, y);
+        ctx.lineTo(x + hw2, y2);
+        ctx.moveTo(x + hw, y);
+        ctx.lineTo(x - hw2, y2);
+      }
+    }
+    ctx.stroke();
+
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x - tw - 6, topY);
+    ctx.lineTo(x + tw + 6, topY);
+    ctx.stroke();
+    ctx.fillStyle = ink;
+    ctx.fillRect(x - tw - 3, topY - 4, (tw + 3) * 2, 4);
+
+    const blink = reduced ? 0.7 : 0.22 + 0.78 * Math.abs(Math.sin(now / 900 + x));
+    ctx.fillStyle = `rgba(255,86,86,${blink})`;
+    ctx.beginPath();
+    ctx.arc(x, topY - 7, 1.8, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawCabin(p, dir, sway, sky) {
+    const ink = lightTheme ? TRAM_INK_LIGHT : TRAM_INK_DARK;
+    const lit = sky.win > 0.2;
+    const roofY = 8;
+    const bodyY = roofY + 2.2;
+    ctx.save();
+    ctx.translate(p.x, p.y);
+
+    /* Bogie tetap menempel pada kabel atas; seluruh rangka di bawahnya
+    berayun bersama poros di titik gantung. */
+    ctx.fillStyle = ink;
+    ctx.fillRect(-5, -2.2, 10, 2.2);
+    ctx.beginPath();
+    ctx.arc(-3.4, -2.6, 1.7, 0, TAU);
+    ctx.arc(3.4, -2.6, 1.7, 0, TAU);
+    ctx.fill();
+
+    ctx.rotate(sway);
+
+    if (lit) {
+      const glow = ctx.createRadialGradient(0, bodyY + 6, 1, 0, bodyY + 6, 28);
+      glow.addColorStop(0, "rgba(255,214,140,0.20)");
+      glow.addColorStop(1, "rgba(255,214,140,0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, bodyY + 6, 28, 0, TAU);
+      ctx.fill();
+    }
+
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(-2.6, -1.4);
+    ctx.lineTo(-7.5, roofY);
+    ctx.moveTo(2.6, -1.4);
+    ctx.lineTo(7.5, roofY);
+    ctx.stroke();
+
+    ctx.fillStyle = lightTheme ? "rgba(96,90,82,0.95)" : "rgba(30,38,66,0.96)";
+    ctx.fillRect(-CABIN_W / 2 + 1.5, roofY - 1.8, CABIN_W - 3, 1.8);
+    ctx.fillRect(-CABIN_W / 2 - 1, roofY, CABIN_W + 2, 2.2);
+
+    ctx.fillStyle = lightTheme ? "rgba(110,103,94,0.95)" : "rgba(24,31,58,0.96)";
+    ctx.fillRect(-CABIN_W / 2, bodyY, CABIN_W, CABIN_H);
+
+    const ww = 4.6;
+    const gap = 1.5;
+    const totalW = CABIN_WINDOWS * ww + (CABIN_WINDOWS - 1) * gap;
+    let wx = -totalW / 2;
+    for (let i = 0; i < CABIN_WINDOWS; i++) {
+      ctx.fillStyle = lit
+        ? "rgba(255,216,140,0.82)"
+        : lightTheme
+          ? "rgba(206,214,226,0.55)"
+          : "rgba(120,140,180,0.35)";
+      ctx.fillRect(wx, bodyY + 2.2, ww, 5);
+      wx += ww + gap;
+    }
+
+    ctx.fillStyle = ink;
+    ctx.fillRect(-CABIN_W / 2, bodyY + CABIN_H, CABIN_W, 1.4);
+
+    const mx = dir > 0 ? CABIN_W / 2 - 1.6 : -CABIN_W / 2 + 1.6;
+    ctx.fillStyle = lit ? "rgba(255,240,190,0.95)" : "rgba(255,120,110,0.8)";
+    ctx.beginPath();
+    ctx.arc(mx, bodyY + CABIN_H - 2.4, 1.3, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawStaticConsist(sky) {
+    const n = TRAM_CABIN_MAX;
+    const centerX = W / 2;
+    for (let i = 0; i < n; i++) {
+      const cabinX = centerX + (i - (n - 1) / 2) * TRAM_SPACING;
+      drawCabin(tramPoint(tramXtoT(cabinX)), 1, 0, sky);
+    }
+  }
+
+  function drawTramway(sky, now) {
+    const g = tramGeom();
+    const ink = lightTheme ? TRAM_INK_LIGHT : TRAM_INK_DARK;
+    const baseY = H * 0.78;
+
+    pylonXs().forEach(px => {
+      const topY = tramPoint(tramXtoT(px)).y;
+      drawPylon(px, topY, baseY, ink, now);
+    });
+
+    ctx.save();
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = MAIN_CABLE_W;
+    ctx.beginPath();
+    ctx.moveTo(g.x0, g.y0);
+    ctx.quadraticCurveTo(g.cx, g.cy, g.x1, g.y1);
+    ctx.stroke();
+    ctx.lineWidth = HAUL_CABLE_W;
+    ctx.globalAlpha = 0.75;
+    ctx.beginPath();
+    ctx.moveTo(g.x0, g.y0 + HAUL_OFFSET);
+    ctx.quadraticCurveTo(g.cx, g.cy + HAUL_OFFSET, g.x1, g.y1 + HAUL_OFFSET);
+    ctx.stroke();
+    ctx.restore();
+
+    if (reduced) {
+      drawStaticConsist(sky);
+      return;
+    }
+    if (!ncTram || !ncTram.active) return;
+    for (let i = 0; i < ncTram.count; i++) {
+      const cabinX = ncTram.x - ncTram.dir * i * ncTram.spacing;
+      if (cabinX < g.x0 - 60 || cabinX > g.x1 + 60) continue;
+      const sway = Math.sin(now / 1100 + i * 0.7) * 0.05;
+      drawCabin(tramPoint(tramXtoT(cabinX)), ncTram.dir, sway, sky);
+    }
+  }
+
+  /* ---------- penggambaran lanskap ---------- */
   function drawFrame() {
     if (!ctx || !W || !H) return;
     lightTheme = document.documentElement.dataset.theme === "light";
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
-
     const nowMs = Date.now();
     const hour = ((nowMs + WIB) % DAY) / 3600000;
     const dayIndex = Math.floor((nowMs + WIB) / DAY);
     const sky = skyAt(hour);
-
     drawSky(sky);
     drawStars(sky);
     drawMoon(sky, dayIndex);
@@ -526,13 +704,11 @@ const AmbientCanvas = (() => {
     drawPlane();
     drawShadowBuildings(sky);
     drawBuildings1(sky, nowMs);
-    drawFerrisWheels(sky, nowMs);
-    drawGondola(sky, nowMs);
+    drawTramway(sky, nowMs);
     drawFog(sky);
     drawBuildings2(sky, nowMs);
     drawLowBlocks();
     drawSmoke();
-
     const railY = H * 0.72;
     const deckTop = railY - 14;
     const deckBottom = railY + 10;
@@ -576,7 +752,6 @@ const AmbientCanvas = (() => {
     const r = 18;
     const phase = dayIndex % 29.53;
     const illum = (1 - Math.cos((phase / 29.53) * TAU)) / 2;
-
     ctx.save();
     ctx.globalAlpha = clamp(sky.star, 0, 1);
     const glow = ctx.createRadialGradient(mx, my, r * 0.4, mx, my, r * 3);
@@ -606,7 +781,6 @@ const AmbientCanvas = (() => {
     moonCtx.beginPath();
     moonCtx.arc(r, r, r, 0, TAU);
     moonCtx.fill();
-
     if (illum < 0.98) {
       const offset = (1 - illum) * r * 2 * (phase < 14.765 ? -1 : 1);
       moonCtx.globalCompositeOperation = "destination-out";
@@ -616,7 +790,6 @@ const AmbientCanvas = (() => {
       moonCtx.fill();
       moonCtx.globalCompositeOperation = "source-over";
     }
-
     ctx.save();
     ctx.globalAlpha = clamp(sky.star, 0, 1);
     ctx.drawImage(moonCanvas, mx - r, my - r, size, size);
@@ -788,174 +961,6 @@ const AmbientCanvas = (() => {
       ctx.arc(ax, y1 - 10, 2.2, 0, TAU);
       ctx.fill();
     }
-  }
-
-  /* Bianglala kota: tiang penyangga segitiga, jari-jari tipis, dan kabin
-  yang tetap tegak lurus gravitasi karena digambar tanpa rotasi roda. */
-  function drawFerrisWheels(sky, now) {
-    if (!ncFerris.length) return;
-    const frame = lightTheme ? "rgba(112,104,94,0.82)" : "rgba(52,62,96,0.88)";
-    const spoke = lightTheme ? "rgba(120,112,100,0.5)" : "rgba(64,76,116,0.6)";
-    const cabin = lightTheme ? "rgba(96,90,82,0.95)" : "rgba(22,28,52,0.96)";
-    const lit = sky.win > 0.25;
-
-    ncFerris.forEach(f => {
-      const angle = reduced ? f.offset : f.offset + now * FERRIS_SPEED * f.dir;
-      ctx.save();
-      ctx.lineWidth = 1.4;
-      ctx.strokeStyle = frame;
-
-      ctx.beginPath();
-      ctx.moveTo(f.hubX - f.r * 0.66, f.baseY);
-      ctx.lineTo(f.hubX, f.hubY);
-      ctx.lineTo(f.hubX + f.r * 0.66, f.baseY);
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.moveTo(f.hubX - f.r * 0.4, f.baseY - f.r * 0.62);
-      ctx.lineTo(f.hubX + f.r * 0.4, f.baseY - f.r * 0.62);
-      ctx.stroke();
-
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.arc(f.hubX, f.hubY, f.r, 0, TAU);
-      ctx.stroke();
-      ctx.globalAlpha = 0.6;
-      ctx.beginPath();
-      ctx.arc(f.hubX, f.hubY, f.r * 0.9, 0, TAU);
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-
-      ctx.lineWidth = 0.8;
-      ctx.strokeStyle = spoke;
-      ctx.beginPath();
-      for (let i = 0; i < f.spokes; i++) {
-        const a = angle + (i / f.spokes) * TAU;
-        ctx.moveTo(f.hubX, f.hubY);
-        ctx.lineTo(f.hubX + Math.cos(a) * f.r, f.hubY + Math.sin(a) * f.r);
-      }
-      ctx.stroke();
-
-      if (lit) {
-        for (let i = 0; i < f.spokes * 2; i++) {
-          const a = angle + (i / (f.spokes * 2)) * TAU;
-          const lx = f.hubX + Math.cos(a) * f.r;
-          const ly = f.hubY + Math.sin(a) * f.r;
-          ctx.fillStyle = i % 3 === 0 ? "rgba(140,220,240,0.75)" : "rgba(255,214,132,0.8)";
-          ctx.beginPath();
-          ctx.arc(lx, ly, 1.1, 0, TAU);
-          ctx.fill();
-        }
-      }
-
-      for (let i = 0; i < f.spokes; i++) {
-        const a = angle + (i / f.spokes) * TAU;
-        const cx = f.hubX + Math.cos(a) * f.r;
-        const cy = f.hubY + Math.sin(a) * f.r;
-        const cw = Math.max(4, f.r * 0.13);
-        const ch = Math.max(3.4, f.r * 0.1);
-        ctx.strokeStyle = spoke;
-        ctx.lineWidth = 0.8;
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.lineTo(cx, cy + ch * 0.5);
-        ctx.stroke();
-        ctx.fillStyle = cabin;
-        ctx.fillRect(cx - cw / 2, cy + ch * 0.5, cw, ch);
-        if (lit) {
-          ctx.fillStyle = "rgba(255,220,140,0.72)";
-          ctx.fillRect(cx - cw / 2 + 1, cy + ch * 0.5 + 1, cw - 2, ch * 0.45);
-        }
-      }
-
-      ctx.fillStyle = frame;
-      ctx.beginPath();
-      ctx.arc(f.hubX, f.hubY, Math.max(2, f.r * 0.07), 0, TAU);
-      ctx.fill();
-      if (lit) {
-        const hubGlow = ctx.createRadialGradient(f.hubX, f.hubY, 0, f.hubX, f.hubY, f.r * 0.5);
-        hubGlow.addColorStop(0, "rgba(255,214,132,0.22)");
-        hubGlow.addColorStop(1, "rgba(255,214,132,0)");
-        ctx.fillStyle = hubGlow;
-        ctx.beginPath();
-        ctx.arc(f.hubX, f.hubY, f.r * 0.5, 0, TAU);
-        ctx.fill();
-      }
-      ctx.restore();
-    });
-  }
-
-  function gondolaGeom() {
-    const x0 = -40;
-    const x1 = W + 40;
-    const y0 = H * 0.34;
-    const y1 = H * 0.31;
-    return {
-      x0,
-      x1,
-      y0,
-      y1,
-      cx: (x0 + x1) / 2,
-      cy: Math.max(y0, y1) + W * 0.04
-    };
-  }
-
-  function gondolaPoint(t) {
-    const g = gondolaGeom();
-    const mt = 1 - t;
-    // Titik kontrol berada di tengah horizontal, sehingga x(t) linear dan
-    // posisi kabin bisa dipetakan langsung dari koordinat x.
-    return {
-      x: g.x0 + (g.x1 - g.x0) * t,
-      y: mt * mt * g.y0 + 2 * mt * t * g.cy + t * t * g.y1
-    };
-  }
-
-  function drawGondolaCabin(p, sway, sky) {
-    ctx.save();
-    ctx.translate(p.x, p.y);
-    ctx.rotate(sway);
-    ctx.strokeStyle = lightTheme ? "rgba(110,102,92,0.7)" : "rgba(70,80,110,0.7)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(0, 6);
-    ctx.stroke();
-    ctx.fillStyle = lightTheme ? "rgba(96,90,82,0.95)" : "rgba(26,32,58,0.95)";
-    ctx.fillRect(-5, 6, 10, 8);
-    ctx.fillStyle = lightTheme ? "rgba(124,116,106,0.9)" : "rgba(38,46,78,0.95)";
-    ctx.fillRect(-5, 6, 10, 1.5);
-    if (sky.win > 0.2) {
-      ctx.fillStyle = "rgba(255,220,140,0.7)";
-      ctx.fillRect(-3, 8, 6, 3.5);
-    }
-    ctx.restore();
-  }
-
-  function drawGondola(sky, now) {
-    if (!ncGondolas.length) return;
-    const g = gondolaGeom();
-    ctx.save();
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = lightTheme ? "rgba(122,114,102,0.5)" : "rgba(70,80,110,0.55)";
-    ctx.beginPath();
-    ctx.moveTo(g.x0, g.y0);
-    ctx.quadraticCurveTo(g.cx, g.cy, g.x1, g.y1);
-    ctx.stroke();
-    ctx.restore();
-
-    if (reduced) {
-      drawGondolaCabin(gondolaPoint(0.32), 0, sky);
-      drawGondolaCabin(gondolaPoint(0.68), 0, sky);
-      return;
-    }
-
-    ncGondolas.forEach(cab => {
-      if (!cab.active) return;
-      const t = clamp((cab.x - g.x0) / (g.x1 - g.x0), 0, 1);
-      const sway = Math.sin(now / 1100 + cab.phase) * 0.07;
-      drawGondolaCabin(gondolaPoint(t), sway, sky);
-    });
   }
 
   function drawFog(sky) {
@@ -1171,29 +1176,47 @@ const AmbientCanvas = (() => {
     ctx.stroke();
   }
 
-  /* Kontrak v6.4 diverifikasi dari dalam modul agar app.js tidak perlu
-  menduplikasi pengetahuan geometri bulan, bianglala, dan gondola. */
+  /* ---------- verifikasi mandiri ---------- */
+  /* Kontrak v7 revisi 2 diverifikasi dari dalam modul: kabel membentang
+  tepi ke tepi, kabin berupa rangkaian 3–4, dan menara tetap pada posisi
+  fraksionalnya. */
   function selfTest() {
     if (!ctx || !W || !H) return false;
-    const g0 = gondolaPoint(0);
-    const g1 = gondolaPoint(1);
-    const okPath =
-      g0.x === -40 &&
-      g1.x === W + 40 &&
-      gondolaPoint(0.5).y > Math.max(H * 0.34, H * 0.31);
-    const okGondolaCount = ncGondolas.length === 2 && ncGondolas[0].dir === -ncGondolas[1].dir;
-    const okGap = GONDOLA_GAP_MIN === 6000 && GONDOLA_GAP_MAX === 12000;
-    const okFerris =
-      ncFerris.length >= 1 &&
-      ncFerris.length <= 2 &&
-      ncFerris.every(f => f.r > 0 && f.spokes >= 8 && f.hubY < f.baseY) &&
-      FERRIS_SPEED === 0.00025;
+    const g = tramGeom();
+    const okSpan = g.x0 === -40 && g.x1 === W + 40;
+    const okSlope = Math.abs(g.y0 - H * 0.35) < 0.5 && Math.abs(g.y1 - H * 0.29) < 0.5;
+    const p0 = tramPoint(0);
+    const p1 = tramPoint(1);
+    const okEnds = p0.x === g.x0 && p1.x === g.x1 && p0.y === g.y0 && p1.y === g.y1;
+    const okSag = tramPoint(0.5).y > (g.y0 + g.y1) / 2;
+    const pxs = pylonXs();
+    const wide = W >= 620;
+    const okPylons =
+      Math.abs(pxs[0] - W * (wide ? 0.14 : 0.05)) < 0.5 &&
+      Math.abs(pxs[1] - W * (wide ? 0.86 : 0.95)) < 0.5;
+    const okConsist =
+      !!ncTram &&
+      ncTram.count >= TRAM_CABIN_MIN &&
+      ncTram.count <= TRAM_CABIN_MAX &&
+      ncTram.spacing === TRAM_SPACING;
+    const okSpec =
+      TRAM_GAP_MIN === 6000 &&
+      TRAM_GAP_MAX === 12000 &&
+      MAIN_CABLE_W === 1.6 &&
+      HAUL_CABLE_W === 0.9 &&
+      CABIN_W === 26 &&
+      CABIN_H === 12 &&
+      CABIN_WINDOWS === 4;
+    const okInk = TRAM_INK_LIGHT === "rgba(75, 68, 58, 0.85)";
+    const okClean =
+      !String(drawFrame).toLowerCase().includes("ferris") &&
+      !String(rebuild).toLowerCase().includes("ferris");
     const moonSrc = String(drawMoon);
     const okMoon = moonSrc.includes("destination-out") && !moonSrc.includes("sky.top");
     const okReduced = String(start).includes("reduced");
     const okResize = String(resize).includes("Math.abs(newH - lastH) < 90");
-    return okPath && okGondolaCount && okGap && okFerris && okMoon && okReduced && okResize;
+    return okSpan && okSlope && okEnds && okSag && okPylons && okConsist && okSpec && okInk && okClean && okMoon && okReduced && okResize;
   }
 
-  return { init, start, stop, selfTest };
+  return Object.freeze({ init, start, stop, selfTest });
 })();

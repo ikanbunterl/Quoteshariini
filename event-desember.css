@@ -1,9 +1,14 @@
 /* ============================================================
-Quotes Hari Ini — event-desember.css (v6.4)
+Quotes Hari Ini — event-desember.css (v7.0)
 Gaya terisolasi untuk Blind Box Mantra 2027 (25–31 Desember).
-Seluruh selektor berprefiks .dec- agar tidak menyentuh gaya inti.
-Palet memakai variabel tema aktif plus aksen Champagne Gold.
-Tambahan v6.4: lencana achievement dan animasi stempel foil emas.
+Seluruh selektor berprefiks .dec- agar tidak menyentuh gaya inti
+maupun kelas v7.0 baru di style.css. Palet memakai variabel tema
+aktif plus aksen Champagne Gold.
+
+Perubahan v7.0 hanya penyesuaian pemuatan: tidak ada aturan visual
+yang diubah dari v6.4, kecuali tambahan padding area aman ponsel
+pada .dec-panel__body agar tombol aksi tidak tertutup bilah gestur.
+Seluruh selektor yang sebelumnya rusak diketik ulang secara bersih.
 ============================================================ */
 
 .dec-entry,
@@ -33,7 +38,6 @@ Tambahan v6.4: lencana achievement dan animasi stempel foil emas.
     rgba(212, 175, 55, 0) 82%
   );
 }
-
 [data-theme="dark"] .dec-entry,
 [data-theme="dark"] .dec-modal {
   --dec-gold-text: #e6c86a;
@@ -220,8 +224,10 @@ Tambahan v6.4: lencana achievement dan animasi stempel foil emas.
 }
 .dec-close:active { transform: scale(0.94); }
 
+/* PRD §4.2: badan modal memakai area aman ponsel agar tombol aksi
+paling bawah tidak tertutup bilah navigasi gestur. */
 .dec-panel__body {
-  padding: 0.2rem 1.2rem 1.3rem;
+  padding: 0.2rem 1.2rem calc(1.3rem + env(safe-area-inset-bottom));
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -278,6 +284,7 @@ Tambahan v6.4: lencana achievement dan animasi stempel foil emas.
   color: var(--muted);
   text-align: center;
 }
+
 .dec-box {
   position: relative;
   flex: 0 0 clamp(160px, 27%, 208px);
@@ -524,7 +531,6 @@ Tambahan v6.4: lencana achievement dan animasi stempel foil emas.
   60% { opacity: 1; transform: scale(0.96) rotate(1deg); }
   100% { opacity: 1; transform: none; }
 }
-
 .dec-serial {
   position: relative;
   font-family: var(--mono);
@@ -652,6 +658,7 @@ Tambahan v6.4: lencana achievement dan animasi stempel foil emas.
   color: var(--dec-gold-text);
   text-align: center;
 }
+
 .dec-entry:focus-visible,
 .dec-close:focus-visible,
 .dec-btn:focus-visible,
