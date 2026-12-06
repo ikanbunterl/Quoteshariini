@@ -234,7 +234,7 @@ Kutipan tokoh publik tetap ada karena sumbernya nyata.
     }
     restartAnim($("#quote-text"));
     restartAnim($("#quote-author"));
-    document.title = "Quotes Hari Ini — " + formatShort(d);
+    document.title = "Quotes Hari Ini · " + formatShort(d);
 
     const ri = $("#random-indicator");
     if (ri) ri.hidden = !isRandom;
@@ -646,7 +646,7 @@ function anotherQuotesHTML() {
       return (
         `<li><button type="button" class="another-quote" data-action="show-quote" data-id="${esc(q.id)}">` +
         `<span class="another-quote__text">${esc(q.text)}</span>` +
-        `<span class="another-quote__author">— ${esc(q.author)}</span>` +
+        `<span class="another-quote__author">${esc(q.author)}</span>` +
         source +
         `</button></li>`
       );
@@ -1032,12 +1032,12 @@ function contributorExtraHTML() {
       .filter(([d, t]) => isDateStr(d) && t && String(t).trim())
       .sort((a, b) => a[0].localeCompare(b[0]));
     if (!entries.length) return toast("Belum ada catatan untuk diekspor.");
-    let md = "# Catatan Pribadi — Quotes Hari Ini\n\n";
+    let md = "# Catatan Pribadi · Quotes Hari Ini\n\n";
     entries.forEach(([d, note]) => {
       const mark = Logic.readMarks().find(m => typeof m === "object" && m.date === d);
       const q = (mark && Logic.quoteById(mark.quoteId)) || Logic.pickQuoteForDate(d);
       md += `## ${formatLong(d)}\n\n`;
-      if (q) md += `> "${q.text}" — ${q.author}\n\n`;
+      if (q) md += `> "${q.text}" (${q.author})\n\n`;
       md += String(note).trim() + "\n\n";
     });
     downloadBlob(new Blob([md], { type: "text/markdown;charset=utf-8" }), `quoteshariini-catatan-${getWIBDateStr()}.md`);
@@ -1137,7 +1137,7 @@ function contributorExtraHTML() {
     const q = state.quote;
     if (!q) return;
     const url = ShareCard.linkFor(q, getActiveShareDate());
-    copyText(`"${q.text}"\n\n— ${q.author}\n\n${url}`, "Kutipan dan tautannya disalin.");
+    copyText(`"${q.text}"\n\n(${q.author})\n\n${url}`, "Kutipan dan tautannya disalin.");
     track("copy_quote");
   }
 
@@ -1155,6 +1155,9 @@ function contributorExtraHTML() {
     if (dot) dot.hidden = on;
     if (eq) eq.hidden = !on;
     if (label) label.textContent = on && state.audioTrack ? state.audioTrack.name : "Suara";
+    if (typeof AmbientCanvas !== "undefined" && AmbientCanvas.setMood) {
+      AmbientCanvas.setMood({ rain: !!(on && state.audioTrack && state.audioTrack.rain) });
+    }
     if (on) startEq();
     else stopEq();
   }
@@ -1237,7 +1240,7 @@ function contributorExtraHTML() {
         return (
           `<button class="track-item${active ? " is-playing" : ""}" data-action="audio-play" data-id="${t.id}">` +
           `<span class="track-item__num">${p2(t.id)}</span>` +
-          `<div class="track-item__info"><p class="track-item__name">${esc(t.name)}</p></div>${tail}</button>`
+          `<div class="track-item__info"><p class="track-item__name">${esc(t.name)}</p>${t.mood ? `<p class="track-item__mood">${esc(t.mood)}</p>` : ""}</div>${tail}</button>`
         );
       })
       .join("");
@@ -1269,7 +1272,7 @@ function contributorExtraHTML() {
     const icon = $("#theme-icon");
     if (icon) icon.textContent = dark ? "☾" : "◐";
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", dark ? "#0e0e11" : "#f7f5f0");
+    if (meta) meta.setAttribute("content", dark ? "#0c0d12" : "#f6f2ea");
   }
   function setZen(on) {
     document.body.classList.toggle("is-zen", on);
@@ -1590,7 +1593,7 @@ function contributorExtraHTML() {
 
   function init() {
     if (!HAS_LOGIC) {
-      showLoadError(new Error("logic.js tidak termuat."));
+      showLoadError(new Error("core.js tidak termuat."));
       return;
     }
     Logic.migrateStorage();

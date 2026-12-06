@@ -3,14 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>404 — Halaman tidak ditemukan · Quotes Hari Ini</title>
+  <title>404 · Halaman tidak ditemukan · Quotes Hari Ini</title>
   <meta name="description" content="Halaman yang kamu cari tidak ada. Tarik napas dulu, lalu kembali ke kutipan hari ini.">
   <meta name="robots" content="noindex">
-  <meta name="theme-color" content="#f7f5f0">
+  <meta name="theme-color" content="#f6f2ea">
   <meta name="color-scheme" content="light dark">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230e0e11'/%3E%3Ctext x='32' y='46' font-family='Georgia,serif' font-size='44' fill='%23d9a066' text-anchor='middle'%3E%26%238220%3B%3C/text%3E%3C/svg%3E">
 
-  <!-- Tema dipasang sebelum render pertama agar tidak ada kedipan. -->
   <script>
     (function () {
       var t = null;
@@ -26,9 +25,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="event-desember.css">
 
-  <!-- Gaya khusus halaman 404. Kelas inti tetap diambil dari style.css. -->
   <style>
     .nf-main {
       position: relative;
@@ -45,9 +42,7 @@
       width: 100%;
       max-width: 520px;
       text-align: center;
-      background: color-mix(in oklab, var(--surface) 82%, transparent);
-      -webkit-backdrop-filter: blur(10px);
-      backdrop-filter: blur(10px);
+      background: color-mix(in oklab, var(--surface) 88%, transparent);
       border: 1px solid var(--line);
       border-radius: var(--radius);
       padding: 2.4rem 1.8rem;
@@ -101,9 +96,6 @@
       text-align: center;
       line-height: 1.6;
     }
-    @media (prefers-reduced-motion: reduce) {
-      .nf-card { animation: none; }
-    }
   </style>
 </head>
 <body>
@@ -126,22 +118,12 @@
 
   <div class="toasts" id="toasts" aria-live="polite"></div>
 
-  <!-- Kesembilan modul dimuat pada urutan yang sama dengan index.html
-  agar tidak ada kesalahan referensi (PRD §5). app.js mendeteksi bahwa
-  kartu kutipan utama tidak ada di halaman ini, lalu melewatkan render
-  dan fetch kutipan tanpa error. -->
-  <script src="config.js"></script>
-  <script src="legal.js"></script>
-  <script src="streak.js"></script>
-  <script src="logic.js"></script>
-  <script src="share-card.js"></script>
+  <script src="core.js"></script>
+  <script src="features.js"></script>
   <script src="audio.js"></script>
   <script src="ambient.js"></script>
-  <script src="event-desember.js"></script>
   <script src="app.js"></script>
 
-  <!-- Kutipan penghibur diambil dari quotes.json lewat Logic, memakai
-  sumber data yang sama dengan halaman utama. -->
   <script>
     (function () {
       "use strict";
@@ -156,7 +138,7 @@
       function paint(q) {
         host.innerHTML =
           '<p class="q404__text">' + escHtml(q.text) + "</p>" +
-          '<p class="q404__author">— ' + escHtml(q.author) + "</p>";
+          '<p class="q404__author">' + escHtml(q.author) + "</p>";
       }
       function fallback() {
         host.innerHTML = '<p class="q404__text">Halaman ini tidak ada, tapi harimu tetap berharga.</p>';
